@@ -1,0 +1,4 @@
+MANAGER-DEMO.md
+.env*
+.vercel/
+dist/
