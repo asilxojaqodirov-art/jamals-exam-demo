@@ -1,13 +1,13 @@
-import { rpc } from './api.js';
-import { codePattern, modules, labels, remaining, positionForRpc } from './flow.js';
+import { rpc, request } from './api.js';
+import { codePattern, remaining, positionForRpc } from './flow.js';
 import { acquireDevice, canStart, deviceBits, deviceMessage, missingDevices } from './devices.js';
 import { examTools, videoFor, capture } from './tools.js';
 
 const app = document.querySelector('#app');
 const error = document.querySelector('#error');
 const fail = () => { error.textContent = 'Xatolik yuz berdi, proktorga murojaat qiling'; };
-let attempt, demo, heartbeat, snapshots, selfies, camera, screen, stage, clock;
-let approved = 0, permissionsActive = false, demoQuestions = [], demoSelections = new Map();
+let attempt, heartbeat, snapshots, selfies, camera, screen, stage, clock;
+let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
 let board;
@@ -29,10 +29,11 @@ function bind(selector, action) {
   });
 }
 const call = (name, body, options) => rpc(name, { p_token: attempt.token, ...body }, options);
-const upload = (kind, image) => call('foundation_evidence', { p_kind: kind, p_image: image });
+const edge = (name, body) => request('/functions/v1/'+name,{method:'POST',body:{token:attempt.token,...body}});
+const upload = (kind, image) => edge('jamals-evidence',{kind,image});
 const deviceState = (state, missing = missingDevices(streams)) =>
   call('foundation_devices', { p_state: state, p_missing: missing });
-const moduleLabel = module => attempt?.foundation ? ({ eng1: 'Reading', eng2: 'Writing', math1: 'Math', break: 'Break' })[module] : labels[module];
+const moduleLabel = module => ({ eng1: 'Reading', eng2: 'Writing', math1: 'Math', break: 'Break' })[module];
 
 function login() {
   page('Student login', '<form><label>Exam code <input name="code" maxlength="8" autocomplete="off" autocapitalize="characters" required></label> <button class="primary">Continue</button></form>');
@@ -46,7 +47,6 @@ function login() {
       const session = await rpc('claim', { p_code });
       if (!session.ok || !session.foundation) throw new Error('Claim failed');
       attempt = session;
-      demo = session.demo;
       heartbeat = setInterval(() => { call('heartbeat').catch(fail); }, 5000);
       welcome();
     } catch {
@@ -69,8 +69,7 @@ function welcome() {
 }
 function instructions() {
   page('Instructions', '<p>Complete Reading, Writing, the break, and Math in order. You can revisit questions within your current module.</p>' +
-    (demo ? '<p>The manager demo shows the first two questions of each section without timed waits.</p>' :
-      '<p>Reading and Writing each run for at least 32 minutes. Math runs for at least 35 minutes. The break lasts 10 minutes. Closing this page abandons your attempt.</p>') +
+    '<p>Reading and Writing each run for at least 32 minutes. Math runs for at least 35 minutes. The break lasts 10 minutes. Closing this page abandons your attempt.</p>' +
     '<button class="primary">Device checks</button>');
   bind('button', cameraCheck);
 }
@@ -105,13 +104,13 @@ function renderResult(result) {
     const label = document.createElement('dt');
     label.textContent = key === 'english' ? 'Reading + Writing average' : key[0].toUpperCase()+key.slice(1);
     const value = document.createElement('dd');
-    const size = demo ? 2 : 30;
+    const size = 30;
     value.textContent = result[key] + '%' + (key === 'english' ? '' : ' · '+Math.round(result[key]*size/100)+'/'+size);
     app.querySelector('dl').append(label,value);
   }
 }
 function cameraCheck(resume) {
-  page(resume ? 'Exam paused' : 'Device checks', '<div id="checks" class="stack"></div><p id="device-error" role="alert"></p><div class="row"><button id="approval">Check for proctor approval</button><button class="primary" id="start">Start</button></div>');
+  page(resume ? 'Exam paused' : 'Device checks', '<div id="checks" class="stack"></div><p id="device-error" role="alert"></p><div class="row"><button class="primary" id="start">Start</button></div>');
   const start = app.querySelector('#start');
   start.textContent = resume ? 'Resume' : 'Start';
   const checks = app.querySelector('#checks');
@@ -142,29 +141,23 @@ function cameraCheck(resume) {
     for (const node of checks.querySelectorAll('[data-device]')) {
       const bit = deviceBits[node.dataset.device];
       node.textContent = node.dataset.device + ': ' +
-        (missing & bit ? (approved & bit ? 'DENIED · EXCEPTION APPROVED' : 'DENIED') : 'GRANTED');
+        (missing & bit ? 'DENIED' : 'GRANTED');
     }
-    start.disabled = !canStart(missing, approved);
+    start.disabled = !canStart(missing);
     app.querySelector('#device-error').textContent = start.disabled ? deviceMessage : '';
   }
   handleDevices = update;
-  bind('#approval', async () => {
-    const status = await deviceState('status');
-    if (status.result) return renderResult(status);
-    approved = status.exception;
-    update();
-  });
   start.onclick = async () => {
-    if (!canStart(missingDevices(streams),approved)) return update();
+    if (!canStart(missingDevices(streams))) return update();
     start.disabled = true;
     try {
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
+      await edge('livekit-token');
       permissionsActive = true;
       evidenceTimers();
       handleDevices = monitorDevices;
-      if (demo && !demoQuestions.length) demoQuestions = await call('foundation_demo',{p_complete:false});
       await question(resume ?? 1);
       await monitorDevices();
     } catch {
@@ -176,7 +169,7 @@ function cameraCheck(resume) {
 }
 let currentPosition = 1;
 async function monitorDevices() {
-  if (!permissionsActive || canStart(missingDevices(streams),approved)) return;
+  if (!permissionsActive || canStart(missingDevices(streams))) return;
   permissionsActive = false;
   const position = currentPosition;
   page('Exam paused', '<p>A required device disconnected. Recording the interruption…</p>');
@@ -207,7 +200,7 @@ function countdown(button, timer, module) {
   warning.className = 'timer-warning';
   timer.after(warning);
   const update = () => {
-    const seconds = demo ? 0 : remaining(module, attempt.module_started_at);
+    const seconds = remaining(module, attempt.module_started_at);
     button.disabled = seconds > 0;
     timer.textContent = seconds ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') : '';
     const text = module === 'break' || !seconds ? '' :
@@ -223,14 +216,12 @@ async function question(position) {
   currentPosition = position;
   const module = attempt.module;
   if (module === 'break') {
-    page('Break', '<p>' + (demo ? 'Demo break' : 'Math starts after the 10-minute break.') + '</p><p id="timer"></p><button class="primary">Continue to Math</button>');
+    page('Break', '<p>Math starts after the 10-minute break.</p><p id="timer"></p><button class="primary">Continue to Math</button>');
     bind('button', advance);
     countdown(app.querySelector('button'), app.querySelector('#timer'), module);
     return;
   }
-  const selectionKey = module + ':' + position;
-  const q = demo ? { ...demoQuestions.find(q => q.module === module && q.position === position - 1), count: 2, selected: demoSelections.get(selectionKey) } :
-    await call('question', { p_position: positionForRpc(position) });
+  const q = await call('question', { p_position: positionForRpc(position) });
   if (!permissionsActive) return;
   page(moduleLabel(module), '<p id="timer"></p><p id="position" class="muted"></p><p id="passage"></p><h2></h2><div class="stack" id="options"></div><div class="row"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
@@ -248,14 +239,13 @@ async function question(position) {
       error.textContent = '';
       try {
         if (!permissionsActive) return;
-        if (demo) demoSelections.set(selectionKey,index);
-        else await call('answer', { p_position: positionForRpc(position), p_selected: index });
+        await call('answer', { p_position: positionForRpc(position), p_selected: index });
         for (const sibling of options.children) sibling.setAttribute('aria-pressed', String(sibling === button));
       } catch { fail(); }
       finally {
         buttons.forEach((button, i) => { button.disabled = state[i]; });
         const advanceButton = app.querySelector('#advance');
-        if (advanceButton && options.isConnected) advanceButton.disabled = !demo && remaining(module, attempt.module_started_at) > 0;
+        if (advanceButton && options.isConnected) advanceButton.disabled = remaining(module, attempt.module_started_at) > 0;
       }
     };
     options.append(button);
@@ -274,16 +264,13 @@ async function question(position) {
 async function advance() {
   if (!permissionsActive) return;
   if (attempt.module === 'math1') {
-    const result = demo ? await call('foundation_demo_score', {
-      p_choices: ['eng1','eng2','math1'].flatMap(section =>
-        [1,2].map(position => demoSelections.get(section+':'+position) ?? -1)),
-    }) : await call('submit');
+    const result = await call('submit');
     renderResult(result);
     return;
   }
-  const module = demo ? modules[modules.indexOf(attempt.module)+1] : await call('advance');
+  const module = await call('advance');
   attempt.module = module;
-  attempt.module_started_at = demo ? null : (await call('resume')).module_started_at;
+  attempt.module_started_at = (await call('resume')).module_started_at;
   board = undefined;
   await question(1);
 }

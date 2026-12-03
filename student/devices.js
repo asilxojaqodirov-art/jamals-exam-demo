@@ -8,8 +8,8 @@ export function missingDevices(streams) {
   }, 0);
 }
 
-export function canStart(missing, approved = 0) {
-  return (missing & ~approved) === 0;
+export function canStart(missing) {
+  return missing === 0;
 }
 
 export async function acquireDevice(device, media = navigator.mediaDevices) {

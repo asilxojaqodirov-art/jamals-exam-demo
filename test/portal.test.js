@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { codePattern, modules, remaining, positionForRpc } from '../student/flow.js';
+import { codePattern, remaining, positionForRpc } from '../student/flow.js';
 import { borderline, online } from '../admin/rules.js';
 import { canStart, missingDevices, acquireDevice } from '../student/devices.js';
 
@@ -14,7 +14,7 @@ test('codes and positions match the student form and staging index', () => {
 });
 test('minimum durations retain server module timing', () => {
   const start = new Date(0).toISOString();
-  for (const [module,minutes] of Object.entries({eng1:32,eng2:32,break:10,math1:35,math2:35})) {
+  for (const [module,minutes] of Object.entries({eng1:32,eng2:32,break:10,math1:35})) {
     assert.equal(remaining(module,start,minutes*60000-1),1);
     assert.equal(remaining(module,start,minutes*60000),0);
   }
@@ -50,7 +50,6 @@ test('camera, mic, and screen must all be active before start', () => {
   const interrupted = { getTracks: () => [{readyState:'ended',muted:false,enabled:true}] };
   assert.equal(canStart(missingDevices({Camera:live,Mic:live,Screen:live})),true);
   assert.equal(canStart(missingDevices({Camera:live,Mic:interrupted,Screen:live})),false);
-  assert.equal(canStart(1,1),true);
   assert.equal(canStart(3,1),false);
 });
 test('screen check rejects whole-monitor capture and stops the track', async () => {
@@ -60,21 +59,28 @@ test('screen check rejects whole-monitor capture and stops the track', async () 
   await assert.rejects(acquireDevice('Screen',media));
   assert(stopped);
 });
-test('student login requires claim before selecting the demo path', async () => {
+test('student login requires claim for every code', async () => {
   const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
   assert.match(source,/await rpc\('claim', \{ p_code \}\)/);
   assert.match(source,/if \(!session\.ok \|\| !session\.foundation\) throw/);
-  assert.match(source,/demo = session\.demo/);
-  assert.doesNotMatch(source,/bind\('#demo'/);
+  assert.doesNotMatch(source,/mock|fake|placeholder|demo/i);
 });
 
 test('attempt lookup searches names and code suffixes without revealing codes', async () => {
   const {matchesAttempt,csvCell,sectionScore} = await import('../admin/attempts.js');
-  const row = {student_name:'Demo Student',code_label:'PN29A',status:'abandoned',result:'FAIL'};
+  const row = {student_name:'Example Student',code_label:'PN29A',status:'abandoned',result:'FAIL'};
   assert(matchesAttempt(row,'ABJPN29A','ABANDONED'));
   assert(matchesAttempt(row,'student',''));
   assert(!matchesAttempt(row,'student','PASS'));
-  assert(matchesAttempt({...row,banned:true},'demo','BANNED'));
+  assert(matchesAttempt({...row,banned:true},'example','BANNED'));
   assert.equal(csvCell('=1+2'),'"\'=1+2"');
   assert.equal(sectionScore(60,30),'60% (18/30)');
+});
+
+test('student calls the staging Edge endpoints and uses server timers',async () => {
+  const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  assert.match(source,/edge\('livekit-token'\)/);
+  assert.match(source,/edge\('jamals-evidence'/);
+  assert.match(source,/await call\('advance'\)/);
+  assert.match(source,/await call\('submit'\)/);
 });

@@ -114,7 +114,8 @@ function verdictControl(attempt) {
   reason.oninput = () => { button.disabled = !reason.value.trim(); };
   return root;
 }
-const results = () => table('attempts','select='+attemptFields+'&status=in.(submitted,abandoned)&order=started_at.desc');
+const examId = 'db033254-344c-4d74-9f67-8c981fa24c30';
+const results = () => table('attempts','select='+attemptFields+'&exam_id=eq.'+examId+'&status=in.(submitted,abandoned)&order=started_at.desc');
 const exams = () => table('exams','select=id,title,level,group_name,teacher,exam_date,enabled&order=exam_date.desc');
 
 function saveCsv(columns, visible) {
@@ -129,7 +130,7 @@ function saveCsv(columns, visible) {
 async function attemptDetails(attempt, exam, parent) {
   const detail = element('section');
   detail.className = 'panel';
-  const size = exam?.title.endsWith('Manager demo') ? 2 : 30;
+  const size = 30;
   const english = Number.isFinite(attempt.reading_pct) && Number.isFinite(attempt.writing_pct)
     ? (attempt.reading_pct+attempt.writing_pct)/2+'%' : '—';
   element('h3',attempt.student_name,detail);
@@ -157,39 +158,11 @@ async function show(tab) {
   const content = element('div','Loading…',panel);
   try {
     if (tab === 'Live Monitoring' || tab === 'Selfies') {
-      if (tab === 'Live Monitoring' && (role === 'Admin' || role === 'Proctor')) {
-        const approval = element('details',null,panel);
-        element('summary','Approve a device exception',approval);
-        const picker = element('select',null,approval);
-        picker.setAttribute('aria-label','Active attempt');
-        const allowed = new Set((await exams()).filter(exam =>
-          ['Foundation Midterm · 90 questions','Foundation Midterm · Manager demo'].includes(exam.title)).map(exam => exam.id));
-        const active = await table('attempts','select=id,exam_id,student_name&status=eq.in_progress&order=started_at.desc');
-        for (const attempt of active.filter(row => allowed.has(row.exam_id))) {
-          element('option',attempt.student_name, picker).value = attempt.id;
-        }
-        const input = element('input',null,approval);
-        input.placeholder = 'Reason for exception';
-        input.setAttribute('aria-label','Reason for exception');
-        const devices = [['Camera',1],['Mic',2],['Screen',4]].map(([device,bit]) => {
-          const label = element('label',device+' ',approval);
-          const checkbox = element('input',null,label);
-          checkbox.type = 'checkbox';
-          return [checkbox,bit];
-        });
-        const output = element('output',null,approval);
-        action('Approve and log',approval,async () => {
-          const missing = devices.reduce((mask,[checkbox,bit])=>checkbox.checked ? mask|bit : mask,0);
-          if (!picker.value || !missing || !input.value.trim()) throw new Error('Incomplete approval');
-          await staffRpc('foundation_exception',{p_attempt:picker.value,p_missing:missing,p_reason:input.value.trim()});
-          output.textContent = 'Exception approved and logged.';
-        });
-      }
       const grid = element('div');
       grid.className = 'grid';
       const refresh = async () => {
         const [attempts, evidence] = await Promise.all([
-          table('attempts','select='+attemptFields+'&order=started_at.desc&limit=100'),
+          table('attempts','select='+attemptFields+'&exam_id=eq.'+examId+'&order=started_at.desc&limit=100'),
           table('evidence','select=attempt_id,selfie_data,selfie_flag'+(tab === 'Live Monitoring' ? ',snapshot_data' : '')+'&order=updated_at.desc&limit=100'),
         ]);
         if (id !== renderId) return;
@@ -228,10 +201,10 @@ async function show(tab) {
     }
     const body = element('div');
     if (tab === 'Dashboard') {
-      const data = await exams();
+      const data = (await exams()).filter(exam => exam.id === examId);
       rows(body,['Exam','Group','Level','Date','Status'],data.map(e => [e.title,e.group_name,e.level,e.exam_date,e.enabled?'Enabled':'Disabled']));
     } else if (tab === 'Start Exam') {
-      const data = (await exams()).filter(exam => exam.title.startsWith('Foundation Midterm · ') && !exam.title.includes('PLACEHOLDERS'));
+      const data = (await exams()).filter(exam => exam.id === examId);
       const picker = element('select',null,body);
       picker.setAttribute('aria-label','Exam');
       for (const exam of data.filter(exam => exam.enabled)) element('option',exam.title+' · '+exam.exam_date,picker).value = exam.id;
