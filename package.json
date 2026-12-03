@@ -1,0 +1,1 @@
+{"name":"jamals-exam-demo","private":true,"type":"module","scripts":{"test":"node --test --test-isolation=none","build":"for file in student/*.js admin/*.js; do node --check \"$file\" || exit 1; done && node build.js"}}
