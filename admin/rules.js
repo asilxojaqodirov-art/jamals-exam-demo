@@ -10,5 +10,3 @@ export function borderline(attempt) {
 export function online(attempt, now = Date.now()) {
   return attempt.status === 'in_progress' && now-Date.parse(attempt.last_seen) < 15000;
 }
-
-export const placeholders = Array.from({ length: 40 }, (_, index) => 'Placeholder Q'+(index+1));

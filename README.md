@@ -1,9 +1,11 @@
 # JAMALS EXAM PORTAL
 
-Two static web apps for the staging project. The `student/` and `admin/` directories are independent deployment roots. Run `npm test` and `npm run build` from the repository root.
+Two independently deployed static apps for staging. The `student/` and `admin/` directories are deployment roots. Run `npm test` and `npm run build` from this directory.
 
-Manager demo is available from the student sign-in screen. The demo runs entirely in the browser. Real attempts use the existing staging RPCs, with 1-based question numbers displayed and zero-based positions transmitted to match staging.
+Foundation Midterm runs Reading, Writing, a ten-minute break, and Math. Each scored section has 30 questions. The manager demo uses a dedicated staging code and the first two questions of each section. Both modes claim through staging and require the device checks.
 
-Exam dates are evaluated in Asia/Tashkent. Staging burns codes on claim. Browser close uses a keepalive request to record the abandonment. Delivery depends on browser and network availability.
+Exam dates use Asia/Tashkent. Staging burns codes on claim. Browser close sends a keepalive request to record abandonment. Delivery depends on browser and network availability.
 
-The staff UI accepts only submitted borderline outcomes for overrides and requires a reason. The staging RPC records the audit entry. The current staging RPC rejects fractional shortfalls between 59 and 60, so those requests can be rejected by the server.
+The admin portal requires a role and logs device exceptions, bans, and borderline overrides. The student build contains public client configuration and no grading key.
+
+The ignored local handoff contains the preview URLs and demonstration codes. See [the manager script](MANAGER-DEMO-SCRIPT.md) and [the morning checklist](DEMO-CHECKLIST.md).

@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { codePattern, modules, remaining, positionForRpc, demoQuestions } from '../student/flow.js';
-import { borderline, online, placeholders } from '../admin/rules.js';
+import { codePattern, modules, remaining, positionForRpc } from '../student/flow.js';
+import { borderline, online } from '../admin/rules.js';
+import { canStart, missingDevices, acquireDevice } from '../student/devices.js';
 
 test('codes and positions match the student form and staging index', () => {
   assert(codePattern.test('ABJNPZ29'));
@@ -10,13 +11,6 @@ test('codes and positions match the student form and staging index', () => {
   assert.equal(positionForRpc(1),0);
   assert.equal(positionForRpc(40),39);
   assert.throws(() => positionForRpc(41));
-});
-test('demo has one question per timed module and no answer keys', () => {
-  assert.deepEqual(Object.keys(demoQuestions),modules.filter(module=>module !== 'break'));
-  for (const q of Object.values(demoQuestions)) {
-    assert.deepEqual(Object.keys(q).sort(),['options','prompt']);
-    assert.equal(q.options.length,4);
-  }
 });
 test('minimum durations retain server module timing', () => {
   const start = new Date(0).toISOString();
@@ -39,9 +33,6 @@ test('monitoring marks offline at fifteen seconds', () => {
   assert(!online(a,15000));
   assert(!online({...a,status:'abandoned'},1));
 });
-test('bank contains exactly forty clearly labeled placeholders', () => {
-  assert.deepEqual(placeholders,Array.from({length:40},(_,i)=>'Placeholder Q'+(i+1)));
-});
 test('student deployment assets contain no staff paths, grading keys or privileged key', async () => {
   const root = new URL('../student/',import.meta.url);
   for (const name of await readdir(root)) {
@@ -50,4 +41,40 @@ test('student deployment assets contain no staff paths, grading keys or privileg
     const jwt = source.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/);
     if (jwt) assert.equal(JSON.parse(Buffer.from(jwt[0].split('.')[1],'base64url')).role,'anon');
   }
+});
+
+test('camera, mic, and screen must all be active before start', () => {
+  assert.equal(missingDevices({}),7);
+  for (let missing=1; missing<=7; missing++) assert.equal(canStart(missing),false);
+  const live = { getTracks: () => [{readyState:'live',muted:false,enabled:true}] };
+  const interrupted = { getTracks: () => [{readyState:'ended',muted:false,enabled:true}] };
+  assert.equal(canStart(missingDevices({Camera:live,Mic:live,Screen:live})),true);
+  assert.equal(canStart(missingDevices({Camera:live,Mic:interrupted,Screen:live})),false);
+  assert.equal(canStart(1,1),true);
+  assert.equal(canStart(3,1),false);
+});
+test('screen check rejects whole-monitor capture and stops the track', async () => {
+  let stopped=false;
+  const track = { getSettings: () => ({displaySurface:'monitor'}), stop: () => { stopped=true; } };
+  const media = { getDisplayMedia: async () => ({getVideoTracks:()=>[track],getTracks:()=>[track]}) };
+  await assert.rejects(acquireDevice('Screen',media));
+  assert(stopped);
+});
+test('student login requires claim before selecting the demo path', async () => {
+  const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  assert.match(source,/await rpc\('claim', \{ p_code \}\)/);
+  assert.match(source,/if \(!session\.ok \|\| !session\.foundation\) throw/);
+  assert.match(source,/demo = session\.demo/);
+  assert.doesNotMatch(source,/bind\('#demo'/);
+});
+
+test('attempt lookup searches names and code suffixes without revealing codes', async () => {
+  const {matchesAttempt,csvCell,sectionScore} = await import('../admin/attempts.js');
+  const row = {student_name:'Demo Student',code_label:'PN29A',status:'abandoned',result:'FAIL'};
+  assert(matchesAttempt(row,'ABJPN29A','ABANDONED'));
+  assert(matchesAttempt(row,'student',''));
+  assert(!matchesAttempt(row,'student','PASS'));
+  assert(matchesAttempt({...row,banned:true},'demo','BANNED'));
+  assert.equal(csvCell('=1+2'),'"\'=1+2"');
+  assert.equal(sectionScore(60,30),'60% (18/30)');
 });

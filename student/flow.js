@@ -15,14 +15,3 @@ export function positionForRpc(displayPosition) {
   }
   return displayPosition - 1;
 }
-
-export const demoQuestions = {
-  eng1: { prompt: 'What is one way to practice reading comprehension?', options: [
-    'Summarize a short passage', 'Count the pages', 'Copy the title', 'Skip the last paragraph',
-  ] },
-  eng2: { prompt: 'Which sentence uses a comma after an introductory phrase?', options: [
-    'After the lesson we left.', 'After the lesson, we left.', 'After, the lesson we left.', 'After the lesson we, left.',
-  ] },
-  math1: { prompt: 'Find x if 3x + 2 = 17.', options: ['3', '4', '5', '6'] },
-  math2: { prompt: 'What is the area of a rectangle with sides 4 and 7?', options: ['11', '14', '22', '28'] },
-};
