@@ -25,6 +25,14 @@ export async function users(body, groups, staffRpc, ui) {
   const groupFilter=select(filters,'Group',groupChoices,'All groups');
   const level=select(filters,'Level',['Bootcamp','Pre-SAT','Advanced'].map(x=>[x,x]),'All levels');
   const subject=select(filters,'Subject',subjects.map(x=>[x,x]),'All subjects');
+  if(items.some(item=>item.staging_test)){
+    action('Remove all [TEST] students',body,async()=>{
+      if(!window.confirm('Remove the tagged staging students from the active roster?'))return;
+      await staffRpc('remove_test_fixtures',{p_kind:'students'});
+      items.splice(0,items.length,...await staffRpc('user_directory'));
+      update();
+    });
+  }
   const result=element('div',null,body);
   function displayForm(item) {
     editor.replaceChildren();
@@ -38,13 +46,23 @@ export async function users(body, groups, staffRpc, ui) {
     const email=labelField(fields,'Confirmed login email');
     email.type='email';
     const group=select(fields,'Groups',groupChoices);
+    const assignments=element('fieldset',null,fields);
+    element('legend','Teacher groups',assignments);
+    const ticks=groupChoices.map(([id,text])=>{
+      const row=element('label',null,assignments);
+      row.className='group-check';
+      const box=element('input',null,row);
+      Object.assign(box,{type:'checkbox',value:id,checked:item?.groups?.includes(id)??false});
+      element('span',text,row);
+      return box;
+    });
     const subject=select(fields,'Subjects',subjects.map(x=>[x,x]));
     subject.multiple=true;
     const hint=element('p',null,editor);
     function toggle(){
       const teacher=kind.value==='Teacher', student=kind.value==='Student';
-      group.multiple=teacher;
-      group.parentElement.hidden=!teacher&&!student;
+      group.parentElement.hidden=!student;
+      assignments.hidden=!teacher;
       subject.parentElement.hidden=!teacher;
       email.parentElement.hidden=student||Boolean(item);
       hint.textContent=student?'The selected group determines the level.':teacher?'Select the teacher’s groups and subjects.':'';
@@ -57,7 +75,7 @@ export async function users(body, groups, staffRpc, ui) {
     }
     action(item?'Save user':'Add user',editor,async()=>{
       await staffRpc('save_user',{p_id:item?.id??null,p_kind:kind.value,p_name:name.value,
-        p_email:email.value||null,p_groups:[...group.selectedOptions].map(o=>o.value),
+        p_email:email.value||null,p_groups:kind.value==='Teacher'?ticks.filter(tick=>tick.checked).map(tick=>tick.value):[...group.selectedOptions].map(o=>o.value),
         p_subjects:[...subject.selectedOptions].map(o=>o.value)});
       const fresh=await staffRpc('user_directory');
       items.splice(0,items.length,...fresh);

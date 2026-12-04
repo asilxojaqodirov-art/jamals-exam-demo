@@ -124,22 +124,23 @@ async function uploadFrame(kind,video) {
 }
 function evidenceTimers() {
   const snapshot = (kind,video) => {
-    if (permissionsActive) uploadFrame(kind,video).catch(pauseConnection);
+    if (permissionsActive) uploadFrame(kind,video).catch(()=>pauseConnection(true));
   };
   clearInterval(snapshots);
   clearInterval(selfies);
   snapshots = setInterval(() => snapshot('screen',screen), 10000);
   selfies = setInterval(() => snapshot('selfie',camera), 30000);
 }
-function pauseConnection() {
+function pauseConnection(snapshotMissing=false) {
   if (!permissionsActive) return;
   permissionsActive = false;
   liveMedia?.stop();
   handleDevices = () => {};
   cameraCheck(currentPosition);
-  fail();
+  if(snapshotMissing) error.textContent='Snapshot missing. Restore your devices or connection, then resume.';
+  else fail();
 }
-window.addEventListener('offline',pauseConnection);
+window.addEventListener('offline',()=>pauseConnection());
 const savedResultKey = 'jamals-staging-own-result';
 function showLeaderboard(parent, group) {
   parent.replaceChildren();
