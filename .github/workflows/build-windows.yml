@@ -1,0 +1,33 @@
+name: Build Windows exam app
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [manager-demo-clean]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Verify and stage the student app
+        run: |
+          npm test
+          node build.js
+      - name: Build the Windows installer
+        working-directory: windows-native
+        run: npx --yes --package @tauri-apps/cli@2.8.4 tauri build --bundles nsis
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: jamals-exam-windows-staging
+          path: windows-native/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

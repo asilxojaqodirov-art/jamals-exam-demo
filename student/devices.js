@@ -14,13 +14,15 @@ export function canStart(missing) {
 
 export async function acquireDevice(device, media = navigator.mediaDevices) {
   if (device === 'Screen') {
+    const native = ['http://tauri.localhost','https://tauri.localhost','tauri://localhost'].includes(globalThis.location?.origin);
+    const surface = native ? 'window' : 'browser';
     const stream = await media.getDisplayMedia({
-      video: { displaySurface: 'browser' }, audio: false,
+      video: { displaySurface: surface }, audio: false,
       preferCurrentTab: true, selfBrowserSurface: 'include',
     });
-    if (stream.getVideoTracks()[0]?.getSettings().displaySurface !== 'browser') {
+    if (stream.getVideoTracks()[0]?.getSettings().displaySurface !== surface) {
       stream.getTracks().forEach(track => track.stop());
-      throw new Error('Choose the exam browser tab');
+      throw new Error('Choose the exam tab or application window');
     }
     return stream;
   }

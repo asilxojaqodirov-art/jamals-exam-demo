@@ -1,0 +1,32 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "JAMALS EXAM PORTAL",
+  "version": "1.0.0",
+  "identifier": "uz.jamals.exam.staging",
+  "build": {
+    "frontendDist": "../../dist/student"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "JAMALS EXAM PORTAL",
+        "width": 1100,
+        "height": 800
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://uapviogjpcxhotqfayvj.supabase.co; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico",
+      "icons/icon.png"
+    ]
+  }
+}
