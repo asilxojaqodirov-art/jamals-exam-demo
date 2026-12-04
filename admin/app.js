@@ -12,7 +12,7 @@ const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
-const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes';
+const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required';
 let session, role, panel, interval, renderId = 0;
 let catalog, selectedGroup, monitorWall, allLiveGroups = true, allTeacherResults = true;
 let renderSequence=0, committedId=0, resumePolling;
@@ -617,9 +617,21 @@ async function show(tab) {
           }
           const dropped=pauses[attempt.id] || 0;
           widget.online=online(attempt)&&!dropped;
-          const state=dropped?'PAUSED':widget.online?'ONLINE':'OFFLINE';
+          const state=dropped||attempt.guard_paused_at?'PAUSED':widget.online?'ONLINE':'OFFLINE';
           const reasons=[['Camera',1],['Mic',2],['Screen',4]].filter(([,bit])=>dropped&bit).map(([name])=>name);
           widget.status.dataset.state=state;
+          const guardKey=JSON.stringify([attempt.guard_reason,attempt.guard_warnings,attempt.guard_paused_at,attempt.guard_proctor_required]);
+          if(widget.guardKey!==guardKey){
+          widget.guardKey=guardKey;widget.card.querySelector('.guard-badge')?.remove();
+          if(attempt.guard_reason){
+            const badge=element('div',null,widget.card);badge.className='guard-badge';badge.dataset.severity=attempt.guard_paused_at?'red':'yellow';
+            element('strong',attempt.guard_reason.replaceAll('_',' ')+' · '+attempt.guard_warnings+' warnings',badge);
+            if(attempt.guard_proctor_required&&['Admin','Proctor'].includes(role)){
+              const note=element('input',null,badge);note.placeholder='Proctor review note';note.setAttribute('aria-label','Proctor review note');
+              action('Release pause after review',badge,async()=>{if(note.value.trim().length<3)return;await staffRpc('guard_release',{p_attempt:attempt.id,p_reason:note.value.trim()});await refresh();});
+            }
+          }
+          }
           const category=accommodationReasons[attempt.id];
           const old=(time,seconds)=>!time||Date.now()-Date.parse(time)>seconds*1000;
           widget.status.textContent=[state,...reasons,item?.selfie_flag,
@@ -737,9 +749,9 @@ async function show(tab) {
       const list = element('div',null,body);
       const details = element('div',null,body);
       const visible = () => [...data,...roster].filter(a=>matchesAttempt(a,search.value,filter.value));
-      const headings = ['Student','Code suffix','Group','Status','Reading %','Writing %','Math %','Result'];
+      const headings = ['Student','Code suffix','Group','Status','Reading %','Writing %','Math %','Result','Warnings'];
       const values = a => [a.student_name,a.code_label,a.group_name ?? lookup.get(a.exam_id)?.group_name,
-        statusLabel(a),a.reading_pct,a.writing_pct,a.math_pct,a.result];
+        statusLabel(a),a.reading_pct,a.writing_pct,a.math_pct,a.result,(a.warnings??0)+(a.guard_warnings??0)];
       action('Export Attempts to CSV',controls,()=>saveCsv(headings,visible().filter(a=>a.id).map(values)));
       const render = () => {
         list.replaceChildren();

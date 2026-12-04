@@ -23,6 +23,8 @@ jobs:
           npm ci
           npm test
           node build.js
+          if (-not (Test-Path dist/student/guard.js)) { throw 'Exam guard missing.' }
+          if (-not (Test-Path dist/student/models/face_detector.tflite)) { throw 'Face model missing.' }
           if (-not (Test-Path dist/student/livekit.mjs)) { throw 'LiveKit SDK missing from student bundle.' }
           $student = Get-ChildItem dist/student -Filter '*.js'
           if (Select-String -Path $student.FullName -SimpleMatch 'display-capture') {
@@ -40,7 +42,6 @@ jobs:
         working-directory: windows-native
         run: npx --yes --package @tauri-apps/cli@2.8.4 tauri build --bundles nsis
       - name: Build fallback Windows app
-        if: steps.tauri.outcome == 'failure'
         run: dotnet publish windows-native/wpf/JamalsExam.csproj -c Release -r win-x64 --self-contained true -o windows-output
       - name: Upload Windows application
         uses: actions/upload-artifact@v4

@@ -1,3 +1,5 @@
+import { examGuard } from './guard.js';
+import { nativeShell } from './native.js';
 import { ranking } from './ranking.js';
 import { publisher } from './live.js';
 import { rpc, request } from './api.js';
@@ -35,6 +37,18 @@ const edge = (name, body) => request('/functions/v1/'+name,{method:'POST',body:{
 const upload = (kind, image) => edge('jamals-evidence',{kind,image});
 const deviceState = (state, missing = missingDevices(streams)) =>
   call('foundation_devices', { p_state: state, p_missing: missing });
+const guard=examGuard({active:()=>permissionsActive&&stage!=='complete',sessionActive:()=>!!attempt?.token&&stage!=='complete',video:()=>camera,
+ report:(action,reason=null,event=null)=>call('guard',{p_action:action,p_reason:reason,p_event:event}),
+ abort:(reason,keepalive)=>abortAttempt(reason,keepalive),resumed:async state=>{attempt.module_started_at=state.module_started_at;await question(currentPosition);}});
+const native=nativeShell({event:reason=>guard.event(reason),abort:abortAttempt});
+let aborting;
+async function abortAttempt(reason,keepalive=false,token=attempt?.token){
+ if(!token||stage==='complete')return;
+ if(!aborting)aborting=rpc('abort',{p_token:token,p_reason:reason},{keepalive}).then(result=>{
+   if(token===attempt?.token){renderResult(result);}return result;
+ }).catch(error=>{aborting=undefined;throw error;});
+ return aborting;
+}
 const moduleLabel = module => ({ eng1: 'Reading', eng2: 'Writing', math1: 'Math', break: 'Break' })[module];
 
 function login() {
@@ -49,6 +63,7 @@ function login() {
       const session = await rpc('claim', { p_code });
       if (!session.ok || !session.foundation) throw new Error('Claim failed');
       attempt = session;
+      await native.prepare(attempt.token);
       heartbeat = setInterval(() => { call('heartbeat').catch(fail); }, 5000);
       welcome();
     } catch {
@@ -161,6 +176,7 @@ function showLeaderboard(parent, group) {
 }
 function renderResult(result) {
   stage = 'complete';
+  guard.stop();native.clear().catch(()=>{});
   clearTimeout(micGrace);
   micGrace = undefined;
   permissionsActive = false;
@@ -242,6 +258,7 @@ function cameraCheck(resume) {
     starting = true;
     update();
     try {
+      if(!await guard.check()){error.textContent='Show one face to the camera before starting.';starting=false;update();return;}
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
@@ -259,6 +276,8 @@ function cameraCheck(resume) {
       liveMedia?.stop();
       liveMedia = publisher(() => edge('livekit-token'),streams,()=>permissionsActive);
       evidenceTimers();
+      guard.start();
+      await native.lock();
       handleDevices = monitorDevices;
       await question(position);
       await monitorDevices();
@@ -315,7 +334,7 @@ function countdown(button, timer, module) {
   if (update()) clock = setInterval(update,1000);
 }
 async function question(position) {
-  if (!permissionsActive) return;
+  if (!permissionsActive || guard.paused) return;
   currentPosition = position;
   const module = attempt.module;
   if (module === 'break') {
@@ -341,7 +360,7 @@ async function question(position) {
       buttons.forEach(button => { button.disabled = true; });
       error.textContent = '';
       try {
-        if (!permissionsActive) return;
+        if (!permissionsActive || guard.paused) return;
         await call('answer', { p_position: positionForRpc(position), p_selected: index });
         for (const sibling of options.children) sibling.setAttribute('aria-pressed', String(sibling === button));
       } catch { fail(); }
@@ -365,7 +384,7 @@ async function question(position) {
   app.querySelector('.panel').append(board);
 }
 async function advance() {
-  if (!permissionsActive) return;
+  if (!permissionsActive || guard.paused) return;
   if (attempt.module === 'math1') {
     const result = await call('submit');
     renderResult(result);
@@ -377,14 +396,11 @@ async function advance() {
   board = undefined;
   await question(1);
 }
-window.addEventListener('pagehide', () => {
-  if (attempt?.token && stage !== 'complete') call('abort', { p_reason: 'window_close' }, { keepalive: true }).catch(() => {});
-});
 let savedResult;
 try { savedResult = JSON.parse(sessionStorage.getItem(savedResultKey)); } catch {}
 if (savedResult?.token && savedResult.result?.result) {
   attempt = {token:savedResult.token};
   renderResult(savedResult.result);
 } else {
-  login();
+  native.recover().then(login).catch(()=>{page('Interrupted exam','<p>An unfinished Windows session must be recorded before starting again. Restore your internet connection and restart the app.</p>');});
 }

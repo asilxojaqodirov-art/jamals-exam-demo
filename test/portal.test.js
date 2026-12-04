@@ -35,7 +35,8 @@ test('monitoring marks offline at fifteen seconds', () => {
 });
 test('student deployment assets contain no staff paths, grading keys or privileged key', async () => {
   const root = new URL('../student/',import.meta.url);
-  for (const name of await readdir(root)) {
+  for (const name of await readdir(root,{recursive:true})) {
+    if (!/\.(?:js|mjs|css|html|json)$/.test(name)) continue;
     const source = await readFile(new URL(name,root),'utf8');
     assert.doesNotMatch(source,/service_role|sb_secret_|correct_index|jamals_override|\/auth\/v1|\.\.\/admin/i);
     const jwt = source.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/);

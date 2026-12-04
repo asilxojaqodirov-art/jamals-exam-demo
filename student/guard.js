@@ -1,0 +1,76 @@
+import { FaceDetector, FilesetResolver } from './vision.mjs';
+
+export const faceWarning=(count,elapsed)=>count===0
+  ? {reason:'FACE_CHECK_MISSING',warn:elapsed>=5000,pause:elapsed>=15000}
+  : count>1?{reason:'MULTIPLE_FACES',warn:true,pause:elapsed>=10000}:null;
+const messages={FACE_CHECK_MISSING:'Face not detected - show your face',MULTIPLE_FACES:'Multiple faces detected',
+ FACE_CHECK_UNAVAILABLE:'Face check unavailable - ask your proctor',TAB_SWITCH:'You switched tabs',
+ ALT_F4:'You cannot quit exam with Alt+F4 - use Finish or ask proctor',QUIT_ATTEMPT:'Closing abandons this exam',
+ APP_SWITCH:'Return to the exam window',BLOCKED_SHORTCUT:'That shortcut is disabled during the exam'};
+export function examGuard({active,sessionActive,video,report,abort,resumed}) {
+ let detector,initializing,stopped=false,timer,busy=false,healthyAt=performance.now(),multipleAt,
+  episode,warningReason='',paused=false,state={},lastWarning=0;
+ const banner=document.createElement('aside');banner.id='guard-banner';banner.hidden=true;banner.setAttribute('role','alert');document.body.append(banner);
+ const overlay=document.createElement('section');overlay.id='guard-pause';overlay.hidden=true;
+ overlay.innerHTML='<h1>Exam paused</h1><p></p><button>Re-check face and resume</button><small></small>';
+ overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');document.body.append(overlay);
+ let sound;
+ function beep(){try{sound??=new AudioContext();sound.resume();const tone=sound.createOscillator(),volume=sound.createGain();volume.gain.value=.08;tone.connect(volume).connect(sound.destination);tone.frequency.value=660;tone.start();tone.stop(sound.currentTime+.18);}catch{}}
+ function display(reason){warningReason=reason;banner.textContent=messages[reason]??reason;banner.hidden=!reason;document.body.classList.toggle('face-warning',!!reason);}
+ function hold(reason){paused=true;display(reason);overlay.hidden=false;overlay.querySelector('p').textContent=messages[reason]??reason;overlay.querySelector('small').textContent=state.proctor_required?'Proctor review required.':'Wait at least 5 seconds, return to the exam and show one face.';}
+ async function event(reason,pause=false,id=crypto.randomUUID()){
+  if(!active())return;
+  display(reason);beep();if(pause)hold(reason);
+  try{state=await report('warning',reason,id);if(state.paused)hold(state.reason);return state;}
+  catch{hold(reason);overlay.querySelector('small').textContent='Connection interrupted. Ask your proctor.';}
+ }
+ async function init(){
+  initializing??=(async()=>{
+   const files=await FilesetResolver.forVisionTasks('./vision-wasm');
+   detector=await FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:'./models/face_detector.tflite',delegate:'CPU'},runningMode:'VIDEO',minDetectionConfidence:.65});
+  })();
+  await initializing;
+ }
+ async function count(){await init();const frame=video();if(!frame||frame.readyState<2)throw Error('Camera not ready');return detector.detectForVideo(frame,performance.now()).detections.length;}
+ async function scan(){
+  if(busy||stopped||!active())return;busy=true;
+  try{
+   const faces=await count(),now=performance.now();
+   if(faces===1){healthyAt=now;multipleAt=undefined;episode=undefined;await report('face_ok');if(!paused)display('');return;}
+   await report('face_bad');
+   if(faces>1)multipleAt??=now;else multipleAt=undefined;
+   const check=faceWarning(faces,faces===0?now-healthyAt:now-multipleAt);
+   if(check.warn&&episode?.reason!==check.reason){episode={reason:check.reason,id:crypto.randomUUID()};await event(check.reason,false,episode.id);}
+   if(check.pause&&!paused){hold(check.reason);state=await report('pause',check.reason,episode?.id??crypto.randomUUID());hold(check.reason);}
+  }catch{
+   if(!paused){await event('FACE_CHECK_UNAVAILABLE',true);}
+  }finally{busy=false;}
+ }
+ overlay.querySelector('button').onclick=async()=>{
+  const button=overlay.querySelector('button');button.disabled=true;
+  try{
+   if(document.hidden||!document.hasFocus()||await count()!==1)throw Error('Return to the exam and show one face.');
+   await report('face_ok');state=await report('resume');
+   if(state.paused)throw Error('Ask your proctor to review and release the pause.');
+   paused=false;overlay.hidden=true;display('');healthyAt=performance.now();await resumed(state);
+  }catch{overlay.querySelector('small').textContent='Not ready: wait 5 seconds, show one face, or ask your proctor to release the pause.';}
+  finally{button.disabled=false;}
+ };
+ function switchAway(){if(!active()||paused)return;event('TAB_SWITCH',true);}
+ window.addEventListener('blur',switchAway);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)switchAway();});
+ for(const name of ['contextmenu','copy','cut','paste'])document.addEventListener(name,e=>{
+  if(!active())return;e.preventDefault();if(Date.now()-lastWarning>2000){lastWarning=Date.now();event('BLOCKED_SHORTCUT');}
+ });
+ document.addEventListener('keydown',e=>{
+  if(!active())return;
+  if(e.key==='F12'||e.key==='PrintScreen'||((e.ctrlKey||e.metaKey)&&['c','v','x','p','u','s'].includes(e.key.toLowerCase()))||(e.ctrlKey&&e.shiftKey&&['I','J','C'].includes(e.key))){
+   e.preventDefault();e.stopImmediatePropagation();if(Date.now()-lastWarning>2000){lastWarning=Date.now();event('BLOCKED_SHORTCUT');}
+  }
+ },true);
+ const unload=()=>{if(sessionActive())abort('window_close',true).catch(()=>{});};
+ window.addEventListener('beforeunload',unload);window.addEventListener('pagehide',unload);
+ return {get paused(){return paused;},init,async check(){return await count()===1;},event,
+  start(){stopped=false;healthyAt=performance.now();clearInterval(timer);timer=setInterval(scan,5000);scan();},
+  stop(){stopped=true;clearInterval(timer);paused=false;overlay.hidden=true;display('');detector?.close();}};
+}

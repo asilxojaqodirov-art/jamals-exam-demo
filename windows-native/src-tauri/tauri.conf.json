@@ -12,12 +12,14 @@
         "label": "main",
         "title": "JAMALS EXAM PORTAL",
         "width": 1100,
-        "height": 800
+        "height": 800,
+        "devtools": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src https://uapviogjpcxhotqfayvj.supabase.co https://*.livekit.cloud wss://*.livekit.cloud; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
-    }
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' https://uapviogjpcxhotqfayvj.supabase.co https://*.livekit.cloud wss://*.livekit.cloud; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+    },
+    "withGlobalTauri": true
   },
   "bundle": {
     "active": true,

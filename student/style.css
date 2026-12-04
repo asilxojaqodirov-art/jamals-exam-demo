@@ -7,3 +7,5 @@
 .leaderboard-scroll{overflow:auto}
 .leaderboard-scroll table{width:100%;border-collapse:collapse}
 .leaderboard-scroll :is(th,td){padding:.5rem;text-align:left;white-space:nowrap}
+
+#guard-banner{position:fixed;top:0;left:0;right:0;z-index:20;background:#704c00;color:white;padding:1rem;text-align:center;font-weight:700}.face-warning{outline:5px solid #e8b543;outline-offset:-5px}#guard-pause{position:fixed;inset:0;z-index:19;background:#141f1cf5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem;padding:2rem;text-align:center}#guard-pause small{max-width:35rem}#guard-pause[hidden],#guard-banner[hidden]{display:none}

@@ -1,1 +1,1 @@
-{"name":"jamals-exam-demo","private":true,"type":"module","scripts":{"test":"node --test --test-isolation=none","build":"for file in student/*.js admin/*.js; do node --check \"$file\" || exit 1; done && node build.js"},"dependencies":{"livekit-client":"2.26.2"}}
+{"name":"jamals-exam-demo","private":true,"type":"module","scripts":{"test":"node --test --test-isolation=none","build":"for file in student/*.js admin/*.js; do node --check \"$file\" || exit 1; done && node build.js"},"dependencies":{"@mediapipe/tasks-vision":"0.10.22-rc.20250304","livekit-client":"2.26.2"}}
