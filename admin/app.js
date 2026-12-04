@@ -9,6 +9,7 @@ const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
 const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at';
 let session, role, panel, interval, renderId = 0;
+let catalog, groupPicker, selectedGroup;
 const message = 'Xatolik yuz berdi, proktorga murojaat qiling';
 
 function element(tag, value, parent) {
@@ -99,8 +100,20 @@ function shell() {
     });
     button.dataset.tab = tab;
   }
+  const controls = element('div',null,app);
+  controls.className = 'row';
+  const label = element('label','Test group ',controls);
+  groupPicker = element('select',null,label);
+  groupPicker.onchange = () => {
+    selectedGroup = groupPicker.value;
+    show(app.querySelector('[data-tab][aria-pressed=true]')?.dataset.tab ?? 'Dashboard');
+  };
   panel = element('section', null, app);
-  show('Dashboard');
+  selectedGroup = '';
+  catalog = undefined;
+  const current = session;
+  refreshGroups().then(() => { if (session === current) show('Dashboard'); })
+    .catch(() => { if (session === current) alert.textContent = message; });
 }
 
 function rows(parent, headings, items) {
@@ -140,9 +153,77 @@ function verdictControl(attempt) {
   reason.oninput = () => { button.disabled = !reason.value.trim(); };
   return root;
 }
-const examId = 'db033254-344c-4d74-9f67-8c981fa24c30';
-const results = () => table('attempts','select='+attemptFields+'&exam_id=eq.'+examId+'&status=in.(submitted,abandoned)&order=started_at.desc');
-const exams = () => table('exams','select=id,title,level,group_name,teacher,exam_date,enabled&order=exam_date.desc');
+async function refreshGroups(preferred = selectedGroup) {
+  const current = session;
+  const data = await staffRpc('group_catalog');
+  if (current !== session) return;
+  catalog = data;
+  groupPicker.replaceChildren();
+  for (const group of catalog.groups) element('option',group.name,groupPicker).value = group.id;
+  groupPicker.value = catalog.groups.some(group=>group.id===preferred) ? preferred : (catalog.groups.find(group=>group.midterm_id || group.final_id) ?? catalog.groups[0])?.id ?? '';
+  selectedGroup = groupPicker.value;
+}
+const groupAction = (action, group, { name = null, teacher = null, date = null } = {}) =>
+  staffRpc('manage_group',{p_action:action,p_group:group,p_name:name,p_teacher:teacher,p_date:date});
+const examQuery = group => [group?.midterm_id,group?.final_id].filter(Boolean).join(',');
+const groupFilter = group => '&group_name=eq.'+encodeURIComponent(group.name).replaceAll("'","%27");
+const exams = group => examQuery(group)
+  ? table('exams','select=id,title,level,group_name,teacher,exam_date,enabled&id=in.('+examQuery(group)+')')
+  : Promise.resolve([]);
+
+function groupControls(body, group) {
+  if (role !== 'Admin') return;
+  const box = element('details',null,body);
+  element('summary','Manage groups',box);
+  const labeled = (tag,text,parent) => element(tag,null,element('label',text+' ',parent));
+  const create = element('div',null,box);
+  create.className = 'row';
+  const name = labeled('input','New group name',create);
+  name.maxLength = 80;
+  action('Create group',create,async()=>{
+    const id = await groupAction('create',null,{name:name.value});
+    await refreshGroups(id);
+    await show('Dashboard');
+  });
+  if (!group) return;
+  const assign = element('div',null,box);
+  assign.className = 'row';
+  const teacher = labeled('select','Teacher',assign);
+  element('option','Choose a teacher',teacher).value = '';
+  for (const person of catalog.teachers) element('option',person.name,teacher).value = person.id;
+  teacher.value = group.teacher_id ?? '';
+  action('Assign teacher',assign,async()=>{
+    if (!teacher.value) return;
+    await groupAction('teacher',group.id,{teacher:teacher.value});
+    await refreshGroups();
+    await show('Dashboard');
+  });
+  const enroll = element('div',null,box);
+  enroll.className = 'row';
+  const student = labeled('input','Student name',enroll);
+  student.maxLength = 120;
+  const feedback = element('p',null,box);
+  feedback.setAttribute('role','status');
+  action('Add student',enroll,async()=>{
+    const name = student.value.trim();
+    if (!name) return;
+    await groupAction('student',group.id,{name});
+    feedback.textContent = name+' added to '+group.name;
+    student.value = '';
+  });
+  if (!group.midterm_id) {
+    const schedule = element('div',null,box);
+    schedule.className = 'row';
+    const date = labeled('input','Midterm date',schedule);
+    date.type = 'date';
+    action('Schedule midterm',schedule,async()=>{
+      if (!date.value) return;
+      await groupAction('midterm',group.id,{date:date.value});
+      await refreshGroups();
+      await show('Dashboard');
+    });
+  }
+}
 
 function saveCsv(columns, visible) {
   const data = [columns, ...visible].map(row => row.map(csvCell).join(',')).join('\r\n');
@@ -203,18 +284,26 @@ function groupProgress(parent, groups, rankings) {
 async function show(tab) {
   clearInterval(interval);
   const id = ++renderId;
+  const group = catalog?.groups.find(group => group.id === selectedGroup);
+  const examIds = examQuery(group);
   for (const button of app.querySelectorAll('[data-tab]')) button.setAttribute('aria-pressed',String(button.dataset.tab === tab));
   panel.replaceChildren(element('h2',tab));
   const content = element('div','Loading…',panel);
   try {
+    if (!group && tab !== 'Dashboard' && tab !== 'Settings') {
+      content.textContent = 'Choose a test group first.';
+      return;
+    }
     if (tab === 'Live Monitoring' || tab === 'Selfies') {
+      if (!examIds) { content.textContent = 'No exams scheduled.'; return; }
       const grid = element('div');
       grid.className = 'grid';
       const refresh = async () => {
-        const [attempts, evidence] = await Promise.all([
-          table('attempts','select='+attemptFields+'&exam_id=eq.'+examId+'&order=started_at.desc&limit=100'),
-          table('evidence','select=attempt_id,selfie_data,selfie_flag'+(tab === 'Live Monitoring' ? ',snapshot_data' : '')+'&order=updated_at.desc&limit=100'),
-        ]);
+        const attempts = await table('attempts','select='+attemptFields+'&exam_id=in.('+examIds+')&order=started_at.desc&limit=100');
+        if (id !== renderId) return;
+        const evidence = attempts.length ? await table('evidence',
+          'select=attempt_id,selfie_data,selfie_flag'+(tab === 'Live Monitoring' ? ',snapshot_data' : '')+
+          '&attempt_id=in.('+attempts.map(attempt=>attempt.id).join(',')+')') : [];
         if (id !== renderId) return;
         content.replaceChildren(grid);
         grid.replaceChildren();
@@ -251,15 +340,28 @@ async function show(tab) {
     }
     const body = element('div');
     if (tab === 'Dashboard') {
-      const data = (await exams()).filter(exam => exam.id === examId);
-      rows(body,['Exam','Group','Level','Date','Status'],data.map(e => [e.title,e.group_name,e.level,e.exam_date,e.enabled?'Enabled':'Disabled']));
+      groupControls(body,group);
+      if (group) {
+        const data = await exams(group);
+        const teacher = catalog.teachers.find(person=>person.id===group.teacher_id)?.name;
+        element('p','Teacher: '+(teacher ?? data[0]?.teacher ?? 'Unassigned'),body);
+        const slots = [['Midterm',group.midterm_id],['Final',group.final_id]];
+        rows(body,['Exam','Date','Status'],slots.map(([label,id])=>{
+          const exam = data.find(exam=>exam.id===id);
+          return [label,exam?.exam_date,exam ? (exam.enabled?'Enabled':'Disabled') :
+            label==='Final'?'Awaiting verified final questions':'Unscheduled'];
+        }));
+      }
     } else if (tab === 'Start Exam') {
-      const data = (await exams()).filter(exam => exam.id === examId);
+      const [data, roster] = await Promise.all([
+        exams(group),table('rosters','select=id&level=eq.Foundation&banned=eq.false'+groupFilter(group)),
+      ]);
+      if (!data.some(exam=>exam.enabled)) element('p','Schedule this group’s midterm in Dashboard first.',body);
       const picker = element('select',null,body);
       picker.setAttribute('aria-label','Exam');
       for (const exam of data.filter(exam => exam.enabled)) element('option',exam.title+' · '+exam.exam_date,picker).value = exam.id;
       const count = element('input',null,body);
-      Object.assign(count,{ type:'number', value:'1', min:'1', max:'100' });
+      Object.assign(count,{ type:'number', value:String(Math.min(200,Math.max(1,roster.length))), min:'1', max:'200' });
       count.setAttribute('aria-label','Code count');
       const response = element('output',null,body);
       if (role === 'Admin' || role === 'Proctor') action('Generate codes',body,async () => {
@@ -275,7 +377,7 @@ async function show(tab) {
         if (refreshing) return;
         refreshing = true;
         try {
-          const groups = await staffRpc('staff_leaderboards');
+          const groups = (await staffRpc('staff_leaderboards')).filter(batch => batch.group_name === group.name);
           const snapshot = JSON.stringify(groups);
           if (id === renderId && snapshot !== previous) {
             groupProgress(progress,groups,tab === 'Rankings');
@@ -291,7 +393,8 @@ async function show(tab) {
         return;
       }
       const [data, examList, roster] = await Promise.all([
-        results(), exams(), table('rosters','select=student_name,group_name,banned&banned=eq.true'),refresh(),
+        examIds ? table('attempts','select='+attemptFields+'&exam_id=in.('+examIds+')&status=in.(submitted,abandoned)&order=started_at.desc') : [],
+        exams(group), table('rosters','select=student_name,group_name,banned&banned=eq.true'+groupFilter(group)),refresh(),
       ]);
       if (id !== renderId) return;
       interval = setInterval(() => refresh().catch(() => {}),5000);
@@ -325,10 +428,10 @@ async function show(tab) {
       search.oninput = filter.onchange = render;
       render();
     } else if (tab === 'Teachers') {
-      const data = await exams();
+      const data = await exams(group);
       rows(body,['Teacher','Group','Exam'],data.map(e=>[e.teacher,e.group_name,e.title]));
     } else if (tab === 'Students/Bans') {
-      const data = await table('rosters','select=id,student_name,group_name,level,teacher_name,banned,ban_reason&order=student_name');
+      const data = await table('rosters','select=id,student_name,group_name,level,teacher_name,banned,ban_reason&order=student_name'+groupFilter(group));
       rows(body,['Student','Group','Level','Teacher','Status','Action'],data.map(s => {
         const control = element('div');
         if (role === 'Admin') {
@@ -348,7 +451,7 @@ async function show(tab) {
     } else if (tab === 'Question Bank') {
       element('h3','Foundation Midterm',body);
       if (role === 'Admin') {
-        const available = (await exams()).find(exam => exam.title === 'Foundation Midterm · 90 questions');
+        const available = (await exams(group)).find(exam => exam.id === group.midterm_id);
         const bank = available ? await table('questions','select=section,prompt,options&exam_id=eq.'+available.id+'&order=id.asc') : [];
         rows(body,['Section','Question','A','B','C','D'], bank.map(question =>
           [question.section,question.prompt,...question.options]));
