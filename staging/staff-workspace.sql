@@ -122,17 +122,6 @@ begin
    if exists(select 1 from public.jamals_attempts where exam_id=p_id and status='in_progress'
       and last_seen>clock_timestamp()-interval '1 minute') then raise exception 'Exam is running'; end if;
    update public.jamals_exams set enabled=false,archived_at=clock_timestamp() where id=p_id;
- elsif p_action='delete_unused' then
-   perform 1 from public.jamals_exams where id=p_id and public.jamals_managed_exam(id) for update;
-   if not found then raise exception 'Unknown exam'; end if;
-   if exists(select 1 from public.jamals_codes where exam_id=p_id)
-    or exists(select 1 from public.jamals_attempts where exam_id=p_id) then
-     raise exception 'This exam has codes or attempts. Archive it instead.';
-   end if;
-   update public.jamals_groups set midterm_id=null where midterm_id=p_id;
-   update public.jamals_groups set final_id=null where final_id=p_id;
-   delete from public.jamals_questions where exam_id=p_id;
-   delete from public.jamals_exams where id=p_id;
  elsif p_action='accommodation' then
    if p_minutes is null or p_minutes not between 0 and 60 then raise exception 'Invalid extra time'; end if;
    update public.jamals_rosters set extra_minutes=p_minutes where id=p_id;

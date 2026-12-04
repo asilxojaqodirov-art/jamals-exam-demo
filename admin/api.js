@@ -13,7 +13,6 @@ export async function request(path, { method = 'GET', body, bearer = publicKey, 
     const error = new Error('Request failed');
     const clearMessages = {
       'Bank needs 30 questions in each section':'Add at least 30 questions per section before scheduling.',
-      'This exam has codes or attempts. Archive it instead.':'This exam has codes or attempts. Archive it instead.',
       'Exam is running':'Archive this exam after its live attempts finish.',
       'INVALID_NAMES':'Use distinct student names with at most 100 characters each.',
       'EXAM_UNAVAILABLE':'Choose an active exam scheduled for today.',

@@ -353,12 +353,6 @@ async function settings(body,group) {
       await staffRpc('staff_settings',{p_action:'archive',p_id:exam.id});
       await show('Settings');
     });
-    action('Delete unused exam',row,async()=>{
-      if (!window.confirm('Permanently delete this scheduled exam? Only exams with no issued codes or attempts can be deleted.')) return;
-      await staffRpc('staff_settings',{p_action:'delete_unused',p_id:exam.id});
-      await refreshGroups();
-      await show('Settings');
-    });
     action('Delete finished snapshots',row,async()=>{
       if (!window.confirm('Permanently delete the saved snapshots for finished attempts in this exam?')) return;
       await staffRpc('staff_settings',{p_action:'clear_snapshots',p_id:exam.id});
@@ -455,7 +449,7 @@ async function show(tab) {
         const slots = [['Midterm',group.midterm_id],['Final',group.final_id]];
         rows(body,['Exam','Date','Status'],slots.map(([label,id])=>{
           const exam = data.find(exam=>exam.id===id);
-          return [label,exam?.exam_date,exam ? (exam.enabled?'Enabled':'Disabled') :
+          return [label,exam?.exam_date,exam ? (exam.archived_at?'Archived':exam.enabled?'Enabled':'Disabled') :
             label==='Final'?'Awaiting verified final questions':'Unscheduled'];
         }));
       }
