@@ -16,13 +16,12 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
   const name=label(element,addFields,'Name');
   const track=picker(element,addFields,'Level',tracks.map(x=>[x,x]));
   const sitting=picker(element,addFields,'Sitting',['Midterm','Final'].map(x=>[x,x]));
-  const date=label(element,addFields,'Date');date.type='date';
   const browser=element('div',null,work);
   const manage=(p_action,p_id=null,p_input={})=>rpc('exam_manager',{p_action,p_id,p_input});
   action('Create exam',edit,async()=>{
     if(!name.value.trim()) return;
-    const id=await manage('create',null,{title:name.value,track:track.value,sitting:sitting.value,date:date.value||null});
-    name.value='';date.value='';edit.open=false;
+    const id=await manage('create',null,{title:name.value,track:track.value,sitting:sitting.value});
+    name.value='';edit.open=false;
     await render(id);
   });
   let version=0;
@@ -30,24 +29,7 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
     const examList=await manage('list');
     browser.replaceChildren();
     if(!examList.length){element('p','No exams in the catalog.',browser);return;}
-    if(!questions){
-      rows(browser,['Exam','Level','Date','Reading','Writing','Math','Status','Edit'],examList.map(exam=>{
-        const field=element('details');
-        element('summary','Edit date',field);
-        const date=label(element,field,'Date');
-        date.type='date';date.value=exam.catalog_scheduled?exam.exam_date:'';
-        const value=element('span',exam.catalog_scheduled?exam.exam_date:'—');
-        action('Save date',field,async()=>{
-          const prior=value.textContent;
-          value.textContent=date.value||'—';
-          try{await manage('date',exam.id,{date:date.value||null});await render(exam.id);}
-          catch(error){value.textContent=prior;throw error;}
-        });
-        return [exam.title,exam.track,value,exam.reading,exam.writing,exam.math,
-          exam.catalog_scheduled?'Scheduled':'Unscheduled',field];
-      }));
-      return;
-    }
+    if(!questions) return;
     const field=picker(element,browser,'Exam',examList.map(e=>[e.id,e.title]));
     if(examList.some(e=>e.id===selected))field.value=selected;
     const detail=element('div',null,browser);
@@ -65,9 +47,8 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
       element('h3','Exam settings',metadata);
       const controls=element('div',null,metadata);controls.className='row';
       const title=label(element,controls,'Name');title.value=exam.title;
-      const day=label(element,controls,'Date');day.type='date';day.value=exam.catalog_scheduled?exam.exam_date:'';
-      action('Save exam',controls,async()=>{
-        await manage('metadata',id,{title:title.value,date:day.value||null});
+      action('Save name',controls,async()=>{
+        await manage('metadata',id,{title:title.value});
         await render(id);
       });
       action('Delete exam',controls,async()=>{
@@ -93,7 +74,7 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
         await rpc('import_exam_questions',{p_exam:id,p_questions:questions});
         await render(id);
       });
-      const editor=element('article',null,detail);
+      const editor=element('article',null,detail);editor.className='question-editor';
       const review=element('section',null,detail);
       const filter=picker(element,review,'Section',[['','All sections'],...sections.map(x=>[x,x])]);
       const listing=element('div',null,review);

@@ -1,3 +1,4 @@
+import { schedules } from './schedules.js';
 import { examManager, accommodations, teachersDirectory } from './management.js';
 import { users } from './users.js';
 import { ranking } from './ranking.js';
@@ -6,7 +7,7 @@ import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
 
-const tabs = ['Dashboard','Start Exam','Live Monitoring','Results','Rankings','Teachers',
+const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','Rankings','Teachers',
   'Students/Bans','Users','Question Bank','Snapshots','Logs','Settings'];
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
@@ -14,6 +15,8 @@ const roles = ['Admin','Proctor','Teacher'];
 const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes';
 let session, role, panel, interval, renderId = 0;
 let catalog, selectedGroup, monitorWall, allLiveGroups = true, allTeacherResults = true;
+let renderSequence=0, committedId=0, resumePolling;
+let loadController, tabTimer, schedulesExam='', schedulesGroup='';
 const tabGroups=new Map();
 const scopedTabs=new Set(['Dashboard','Start Exam','Live Monitoring','Results','Rankings']);
 const message = 'Xatolik yuz berdi, proktorga murojaat qiling';
@@ -36,17 +39,17 @@ function action(label, parent, run) {
   return button;
 }
 const authorized = () => ({ bearer: session.access_token });
-const table = async (name,query) => {
+const table = async (name,query,options={}) => {
   const start=performance.now();
-  try {return await request('/rest/v1/jamals_'+name+'?'+query,authorized());}
+  try {return await request('/rest/v1/jamals_'+name+'?'+query,{...authorized(),...options});}
   finally {
     const duration=performance.now()-start;
     if(duration>800)console.warn('Slow staff query',name,Math.round(duration)+'ms');
   }
 };
-const staffRpc = async (name, params) => {
+const staffRpc = async (name, params, options={}) => {
   const started=performance.now();
-  try {return await rpc(name,params,authorized());}
+  try {return await rpc(name,params,{...authorized(),...options});}
   finally {
     const duration=performance.now()-started;
     if(duration>800) console.warn('Slow staff request',name,Math.round(duration)+'ms');
@@ -56,7 +59,8 @@ const staffRpc = async (name, params) => {
 function login() {
   document.body.classList.remove('staff');
   monitorWall?.stop();
-  renderId++;
+  clearTimeout(tabTimer);loadController?.abort();
+  renderId=++renderSequence;
   clearInterval(interval);
   app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form>';
   app.querySelector('form').onsubmit = async event => {
@@ -115,10 +119,16 @@ function shell() {
   };
   navigation.setAttribute('aria-label','Staff sections');
   for (const tab of tabs) {
-    const button = action(tab, navigation, () => {
+    const button = element('button',tab,navigation);
+    button.onclick = () => {
       openMenu(false,app.classList.contains('menu-open'));
-      return show(tab);
-    });
+      clearTimeout(tabTimer);
+      loadController?.abort();
+      renderId=++renderSequence;
+      for(const item of navigation.children) item.removeAttribute('aria-busy');
+      button.setAttribute('aria-busy','true');
+      tabTimer=setTimeout(()=>show(tab),150);
+    };
     button.dataset.tab = tab;
   }
   panel = element('section', null, app);
@@ -127,8 +137,8 @@ function shell() {
   allLiveGroups=true;
   allTeacherResults=true;
   catalog = undefined;
-  const current = session;
-  refreshGroups().then(() => { if (session === current) show('Dashboard'); })
+  const current = session, initialView=renderId;
+  refreshGroups().then(() => { if (session === current && renderId===initialView) show('Dashboard'); })
     .catch(() => { if (session === current) alert.textContent = message; });
 }
 
@@ -179,10 +189,11 @@ async function refreshGroups(preferred = selectedGroup) {
 }
 const groupAction = (action, group, { name = null, teacher = null, date = null } = {}) =>
   staffRpc('manage_group',{p_action:action,p_group:group,p_name:name,p_teacher:teacher,p_date:date});
-const examQuery = group => [group?.midterm_id,group?.final_id].filter(Boolean).join(',');
+const groupExamIds = group => [...new Set([group?.midterm_id,group?.final_id,...(group?.scheduled_exam_ids??[])].filter(Boolean))];
+const examQuery = group => groupExamIds(group).join(',');
 const groupFilter = group => '&group_name=eq.'+encodeURIComponent(group.name).replaceAll("'","%27");
-const exams = group => examQuery(group)
-  ? table('exams','select=id,title,level,group_name,teacher,exam_date,enabled,archived_at&id=in.('+examQuery(group)+')')
+const exams = (group,options={}) => examQuery(group)
+  ? table('exams','select=id,title,level,group_name,teacher,exam_date,enabled,archived_at,question_bank_id&id=in.('+examQuery(group)+')',options)
   : Promise.resolve([]);
 
 function groupControls(body, group) {
@@ -238,19 +249,7 @@ function groupControls(body, group) {
       await show('Dashboard');
     });
   }
-  for (const [sitting,exam] of [['Midterm',group.midterm_id],['Final',group.final_id]]) {
-    if (exam) continue;
-    const schedule = element('div',null,box);
-    schedule.className = 'row';
-    const date = labeled('input',sitting+' date',schedule);
-    date.type = 'date';
-    action('Schedule '+sitting.toLowerCase(),schedule,async()=>{
-      if (!date.value) return;
-      await staffRpc('schedule_bank',{p_group:group.id,p_sitting:sitting,p_date:date.value});
-      await refreshGroups();
-      await show('Dashboard');
-    });
-  }
+  action('Manage exam dates in Schedules',box,()=>openSchedules('',group.id));
 }
 
 function saveCsv(columns, visible) {
@@ -300,7 +299,7 @@ function groupProgress(parent, groups, rankings) {
   }
 }
 
-async function settings(body) {
+async function settings(body,staffRpc=globalRpc,table=globalTable) {
   const policy=element('article',null,body);
   element('h3','Attendance evidence',policy);
   element('p','Snapshots are available during attempts for attendance review. Live video runs separately.',policy);
@@ -335,7 +334,7 @@ async function settings(body) {
   await accommodations(body,staffRpc,{element,action,rows});
 }
 
-async function showSnapshots(body) {
+async function showSnapshots(body,table=globalTable) {
   if(role!=='Admin') {element('p','Attendance snapshots are available to administrators.',body);return;}
   const gallery=element('div',null,body);
   gallery.className='grid';
@@ -344,7 +343,7 @@ async function showSnapshots(body) {
   if(!data.length){element('p','No live attendance snapshots available.',gallery);return;}
   const attempts=await table('attempts','select=id,student_name,exam_id,status&id=in.('+attemptIds.join(',')+')');
   const byId=new Map(attempts.map(attempt=>[attempt.id,attempt]));
-  const byExam=new Map(catalog.groups.flatMap(g=>[g.midterm_id,g.final_id].filter(Boolean).map(id=>[id,g.name])));
+  const byExam=new Map(catalog.groups.flatMap(g=>groupExamIds(g).map(id=>[id,g.name])));
   for(const item of data){
     const attempt=byId.get(item.attempt_id);
     if(!attempt) continue;
@@ -357,11 +356,12 @@ async function showSnapshots(body) {
   }
 }
 
-async function attendanceView(body,group,view) {
-  const [data, initial] = await Promise.all([
-    exams(group),
+async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTable) {
+  const [scheduleData, initial] = await Promise.all([
+    staffRpc('schedules'),
     table('rosters','select=id,student_name&level=eq.Foundation&banned=eq.false&order=student_name'+groupFilter(group)),
   ]);
+  const data=scheduleData.rows.filter(row=>row.group_id===group.id);
   let roster=initial;
   const ready=new Map();
   const issued=new Set();
@@ -370,9 +370,12 @@ async function attendanceView(body,group,view) {
   element('p',group.name+' · '+group.track,setup);
   const examField=element('select',null,element('label','Exam ',setup));
   const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent'}).format(new Date());
-  for(const exam of data.filter(exam=>exam.enabled && exam.exam_date===today))
-    element('option',exam.title,examField).value=exam.id;
-  if (!examField.options.length) element('p','No exam is scheduled for today in this group.',setup);
+  for(const exam of scheduleData.exams) element('option',exam.title,examField).value=exam.id;
+  const dateNote=element('p',null,setup);
+  action('Open Schedules',setup,()=>openSchedules(examField.value,group.id));
+  const selectedSchedule=()=>data.find(row=>row.bank_id===examField.value);
+  const executionId=()=>selectedSchedule()?.exam_id;
+
   const rosterNote=element('p',null,setup);
   const mayEnroll=role!=='Teacher' || group.teacher_id===session.user?.id;
   if(mayEnroll){
@@ -405,10 +408,10 @@ async function attendanceView(body,group,view) {
     return ready.get(id);
   }
   const issue=role==='Admin' && action('Assign codes to Ready students',setup,async()=>{
-    const exam=examField.value;
+    const exam=executionId();
     const students=[...checked()].filter(id=>!tested.has(id));
     const codes=await staffRpc('issue_attendance',{p_exam:exam,p_students:students});
-    issued.add(exam);
+    issued.add(examField.value);
     assignment.replaceChildren();
     element('h3','Assigned codes',assignment);
     rows(assignment,['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code]));
@@ -443,11 +446,15 @@ async function attendanceView(body,group,view) {
     }
     const selected=roster.filter(person=>ids.has(person.id)&&!tested.has(person.id)).length;
     count.textContent=selected+' Ready · '+(roster.length-selected-tested.size)+' Absent · '+tested.size+' Already tested';
-    if(issue) issue.disabled=locked||!examField.value||!selected||selected>100;
+    const schedule=selectedSchedule();
+    dateNote.textContent=schedule?.scheduled_date
+      ? 'Scheduled: '+schedule.scheduled_date+' '+(schedule.scheduled_time??'Time not set')+' · Asia/Tashkent'
+      : 'No date set - set in Schedules';
+    if(issue) issue.disabled=locked||!executionId()||schedule?.scheduled_date!==today||schedule?.status==='Finished'||!selected||selected>100;
   }
   async function readTested(){
     const id=examField.value;
-    const current=id?await staffRpc('attendance_state',{p_exam:id}):[];
+    const current=executionId()?await staffRpc('attendance_state',{p_exam:executionId()}):[];
     if(id!==examField.value||view!==renderId) return;
     tested.clear();
     const registered=new Set(roster.map(person=>person.id));
@@ -461,19 +468,41 @@ async function attendanceView(body,group,view) {
   await readTested();
 }
 
+const globalRpc=staffRpc, globalTable=table;
+function openSchedules(exam='',group='') {
+  schedulesExam=exam;schedulesGroup=group;
+  return show('Schedules');
+}
 async function show(tab) {
+  clearTimeout(tabTimer);
+  loadController?.abort();
+  alert.textContent='';
+  const controller=new AbortController();loadController=controller;
+  let loadingTab=true;
+  const options=()=>loadingTab?{signal:controller.signal}:{};
+  const staffRpc=(name,params)=>globalRpc(name,params,options());
+  const table=(name,query)=>globalTable(name,query,options());
+  const exams=group=>examQuery(group)?table('exams','select=id,title,group_name,exam_date,enabled,archived_at,question_bank_id&id=in.('+examQuery(group)+')'):Promise.resolve([]);
+  const previousPanel=app.querySelector(':scope > section');
+  const pending=element('p','Loading '+tab+'…',previousPanel);pending.className='skeleton';
+  const candidate=element('section');
+  const panel=candidate;
+  let failed=false;
+
+  const previousResume=resumePolling;
+  let nextResume, nextWall;
   clearInterval(interval);
-  monitorWall?.stop();
-  monitorWall=undefined;
-  app.dataset.view=tab;
-  const id = ++renderId;
+
+  const id = renderId=++renderSequence;
   const group = catalog?.groups.find(group => group.id === (tabGroups.get(tab)??selectedGroup))
     ?? catalog?.groups.find(group=>group.id===selectedGroup);
   const allGroups=(tab==='Live Monitoring'&&allLiveGroups)||(tab==='Results'&&role==='Teacher'&&allTeacherResults);
   const liveGroups=allGroups ? (catalog?.groups??[]) : (group?[group]:[]);
   const examIds=liveGroups.map(examQuery).filter(Boolean).join(',');
-  const liveLabels=new Map(liveGroups.flatMap(g=>[g.midterm_id,g.final_id].filter(Boolean).map(id=>[id,g.name])));
-  for (const button of app.querySelectorAll('[data-tab]')) button.setAttribute('aria-pressed',String(button.dataset.tab === tab));
+  const liveLabels=new Map(liveGroups.flatMap(g=>groupExamIds(g).map(id=>[id,g.name])));
+  for (const button of app.querySelectorAll('[data-tab]')) {
+    if(button.dataset.tab===tab)button.setAttribute('aria-busy','true');else button.removeAttribute('aria-busy');
+  }
   panel.replaceChildren(element('h2',tab));
   if(scopedTabs.has(tab)&&catalog?.groups.length){
     const filter=element('div',null,panel);
@@ -511,7 +540,7 @@ async function show(tab) {
         attemptId=>request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}}),
         widgets
       ) : undefined;
-      monitorWall=observer;
+      nextWall=observer;
       const cameras=new Map();
       const groupHeadings=new Map();
       function select(card) {
@@ -622,11 +651,11 @@ async function show(tab) {
       await refresh();
       if (id === renderId) {
         let busy = false;
-        interval=setInterval(()=>{
+        nextResume=()=>{interval=setInterval(()=>{
           if (busy) return;
           busy=true;
           refresh().catch(()=>{if (id===renderId) alert.textContent=message;}).finally(()=>{busy=false;});
-        },5000);
+        },5000);};
       }
       return;
     }
@@ -638,39 +667,18 @@ async function show(tab) {
         const data = await exams(group);
         const teacher = catalog.teachers.find(person=>person.id===group.teacher_id)?.name;
         element('p','Teacher: '+(teacher ?? data[0]?.teacher ?? 'Unassigned'),body);
-        const slots = [['Midterm',group.midterm_id],['Final',group.final_id]];
-        rows(body,['Exam','Date','Status','Actions'],slots.map(([label,examId])=>{
-          const exam = data.find(exam=>exam.id===examId);
+        const scheduled=(await staffRpc('schedules')).rows.filter(row=>row.group_id===group.id);
+        rows(body,['Exam','Date + Time','Status','Actions'],scheduled.map(entry=>{
           const controls=element('div');
-          const date=element('span',exam?.exam_date);
-          if(exam&&role==='Admin'){
-            const editor=element('details',null,controls);
-            element('summary','Edit date',editor);
-            const field=element('input',null,element('label','Date ',editor));
-            field.type='date';field.value=exam.exam_date;
-            action('Save date',editor,async()=>{
-              if(!field.value) return;
-              const previous=date.textContent;
-              date.textContent=field.value;
-              try{
-                await staffRpc('exam_manager',{p_action:'date',p_id:exam.id,p_input:{date:field.value}});
-                editor.open=false;
-              }catch(error){date.textContent=previous;throw error;}
-            });
-          }
-          return [label,date,exam ? (exam.archived_at?'Archived':exam.enabled?'Enabled':'Disabled') : 'Unscheduled',controls];
+          action('Edit date',controls,()=>openSchedules(entry.bank_id,group.id));
+          return [entry.title,entry.scheduled_date?entry.scheduled_date+' '+(entry.scheduled_time?.slice(0,5)??'Time not set'):'—',entry.status,controls];
         }));
       }
-      if(role==='Admin'){
-        const manager=element('details',null,body);
-        element('summary','Exam catalog',manager);
-        manager.addEventListener('toggle',()=>{if(manager.open&&!manager.dataset.loaded){
-          manager.dataset.loaded='true';
-          examManager(manager,staffRpc,{element,action,rows},{questions:false}).catch(()=>{alert.textContent=message;delete manager.dataset.loaded;});
-        }});
-      }
+    } else if(tab==='Schedules') {
+      await schedules(body,staffRpc,{element,action,rows},{exam:schedulesExam,group:schedulesGroup,role,
+        changed:()=>refreshGroups()});
     } else if (tab === 'Start Exam') {
-      await attendanceView(body,group,id);
+      await attendanceView(body,group,id,staffRpc,table);
     } else if (tab === 'Results' || tab === 'Rankings') {
       const progress = element('section');
       progress.setAttribute('aria-label','Group progress');
@@ -698,7 +706,7 @@ async function show(tab) {
         await refresh();
         if (id !== renderId) return;
         content.replaceChildren(body);
-        interval = setInterval(() => refresh().catch(() => {}),5000);
+        nextResume=()=>{interval=setInterval(()=>refresh().catch(()=>{}),5000);};
         return;
       }
       const [data, examList, roster] = await Promise.all([
@@ -707,7 +715,7 @@ async function show(tab) {
         allGroups?[]:table('rosters','select=student_name,group_name,banned&banned=eq.true'+groupFilter(group)),refresh(),
       ]);
       if (id !== renderId) return;
-      interval = setInterval(() => refresh().catch(() => {}),5000);
+      nextResume=()=>{interval=setInterval(()=>refresh().catch(()=>{}),5000);};
       const overview = element('div',null,body);
       overview.className = 'metric-grid';
       for (const [label,count] of [['Graded',data.filter(a=>a.status==='submitted').length],
@@ -777,7 +785,7 @@ async function show(tab) {
       if (role === 'Admin') await examManager(body,staffRpc,{element,action,rows},{questions:true});
       else element('p','The question bank is available to administrators.',body);
     } else if (tab === 'Snapshots') {
-      await showSnapshots(body);
+      await showSnapshots(body,table);
     } else if (tab === 'Logs') {
       if(role==='Admin'){
         const filter=element('div',null,body);filter.className='row';
@@ -803,13 +811,27 @@ async function show(tab) {
         await renderLogs();
       }
     } else {
-      await settings(body);
+      await settings(body,staffRpc,table);
     }
     if (id === renderId) content.replaceChildren(body);
-  } catch {
-    if (id !== renderId) return;
-    content.textContent = '';
-    alert.textContent = message;
+  } catch(error) {
+    failed=true;
+    if (id === renderId && error.name!=='AbortError') alert.textContent=error.staffMessage??'Could not load '+tab+'. Please try again.';
+  } finally {
+    loadingTab=false;
+    pending.remove();
+    if(id===renderId && !controller.signal.aborted){
+      if(!failed){
+        previousPanel.replaceWith(candidate);
+        app.dataset.view=tab;
+        committedId=id;
+        monitorWall?.stop();monitorWall=nextWall;
+        resumePolling=nextResume;resumePolling?.();
+        for(const button of app.querySelectorAll('[data-tab]'))button.setAttribute('aria-pressed',String(button.dataset.tab===tab));
+      }
+      if(failed){nextWall?.stop();renderId=committedId;resumePolling=previousResume;resumePolling?.();}
+      for(const button of app.querySelectorAll('[data-tab]'))button.removeAttribute('aria-busy');
+    } else nextWall?.stop();
   }
 }
 login();
