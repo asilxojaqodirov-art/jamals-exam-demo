@@ -14,6 +14,7 @@ const roles = ['Admin','Proctor','Teacher'];
 const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes';
 let session, role, panel, interval, renderId = 0;
 let catalog, selectedGroup, monitorWall, allLiveGroups = true, allTeacherResults = true;
+const tabGroups=new Map();
 const scopedTabs=new Set(['Dashboard','Start Exam','Live Monitoring','Results','Rankings']);
 const message = 'Xatolik yuz berdi, proktorga murojaat qiling';
 
@@ -122,6 +123,9 @@ function shell() {
   }
   panel = element('section', null, app);
   selectedGroup = '';
+  tabGroups.clear();
+  allLiveGroups=true;
+  allTeacherResults=true;
   catalog = undefined;
   const current = session;
   refreshGroups().then(() => { if (session === current) show('Dashboard'); })
@@ -193,6 +197,7 @@ function groupControls(body, group) {
   action('Create group',create,async()=>{
     const id = await groupAction('create',null,{name:name.value});
     await refreshGroups(id);
+    tabGroups.set('Dashboard',id);
     await show('Dashboard');
   });
   if (!group) return;
@@ -462,7 +467,8 @@ async function show(tab) {
   monitorWall=undefined;
   app.dataset.view=tab;
   const id = ++renderId;
-  const group = catalog?.groups.find(group => group.id === selectedGroup);
+  const group = catalog?.groups.find(group => group.id === (tabGroups.get(tab)??selectedGroup))
+    ?? catalog?.groups.find(group=>group.id===selectedGroup);
   const allGroups=(tab==='Live Monitoring'&&allLiveGroups)||(tab==='Results'&&role==='Teacher'&&allTeacherResults);
   const liveGroups=allGroups ? (catalog?.groups??[]) : (group?[group]:[]);
   const examIds=liveGroups.map(examQuery).filter(Boolean).join(',');
@@ -475,11 +481,11 @@ async function show(tab) {
     const select=element('select',null,element('label','Group ',filter));
     if(tab==='Live Monitoring'||(tab==='Results'&&role==='Teacher')) element('option','All assigned groups',select).value='';
     for(const item of catalog.groups) element('option',item.name,select).value=item.id;
-    select.value=allGroups?'':selectedGroup;
+    select.value=allGroups?'':group?.id??'';
     select.onchange=()=>{
       if(tab==='Live Monitoring') allLiveGroups=!select.value;
       if(tab==='Results'&&role==='Teacher') allTeacherResults=!select.value;
-      if(select.value) selectedGroup=select.value;
+      if(select.value) tabGroups.set(tab,select.value);
       show(tab);
     };
   }

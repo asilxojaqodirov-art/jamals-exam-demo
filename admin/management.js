@@ -85,7 +85,7 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
         let data;
         try{data=JSON.parse(await json.files[0].text());}
         catch{reply.textContent='Choose a valid JSON file.';return;}
-        const questions=Array.isArray(data)?data:data.questions;
+        const questions=Array.isArray(data)?data:data?.questions;
         if(!Array.isArray(questions)||!questions.length||questions.length>200){
           reply.textContent='Provide a JSON array of 1–200 questions.';return;
         }
