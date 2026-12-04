@@ -14,7 +14,7 @@ export function canStart(missing) {
 
 export async function acquireDevice(device, media = navigator.mediaDevices) {
   if (device === 'Screen') {
-    const native = ['http://tauri.localhost','https://tauri.localhost','tauri://localhost'].includes(globalThis.location?.origin);
+    const native = ['http://tauri.localhost','https://tauri.localhost','tauri://localhost','https://exam.jamals.local'].includes(globalThis.location?.origin);
     const surface = native ? 'window' : 'browser';
     const stream = await media.getDisplayMedia({
       video: { displaySurface: surface }, audio: false,

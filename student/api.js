@@ -4,7 +4,7 @@ const publicKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIs
 
 export async function request(path, { method = 'GET', body, bearer = publicKey, keepalive } = {}) {
   const response = await fetch(origin + path, {
-    method, keepalive,
+    method, keepalive, signal: keepalive ? undefined : AbortSignal.timeout(15000),
     headers: { apikey: publicKey, Authorization: 'Bearer ' + bearer, 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });

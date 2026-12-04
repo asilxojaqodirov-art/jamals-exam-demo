@@ -1,13 +1,18 @@
-const headers = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
-const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
+const nativeOrigins = new Set(['http://tauri.localhost','https://tauri.localhost','tauri://localhost','https://exam.jamals.local']);
+const studentPreview = /^https:\/\/jamals-exam-student-staging(?:-[a-z0-9]+)?-as1ls-projects\.vercel\.app$/;
 const encoder = new TextEncoder();
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 const segment = (data: unknown) => encode(encoder.encode(JSON.stringify(data)));
 Deno.serve(async request => {
+  const site = request.headers.get('Origin');
+  if (site && !nativeOrigins.has(site) && !studentPreview.test(site)) return Response.json({ok:false},{status:403});
+  const headers = {
+    ...(site ? { 'Access-Control-Allow-Origin': site } : {}),
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Vary':'Origin',
+  };
+  const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
   if (request.method === 'OPTIONS') return new Response(null, { headers });
   if (request.method !== 'POST') return reply({ok:false},405);
   try {

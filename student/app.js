@@ -76,19 +76,34 @@ function instructions() {
 function watchTrack(track) {
   for (const event of ['ended','mute','unmute']) track.addEventListener(event, () => handleDevices());
 }
-function evidenceTimers() {
-  const snapshot = (kind, video) => {
-    if (!permissionsActive) return;
+async function uploadFrame(kind,video) {
+  for (let tries=0; tries<20; tries++) {
     const image = capture(video);
-    if (image) upload(kind, image).catch(fail);
+    if (image) {
+      await upload(kind,image);
+      return;
+    }
+    await new Promise(resolve => setTimeout(resolve,100));
+  }
+  throw new Error('Capture unavailable');
+}
+function evidenceTimers() {
+  const snapshot = (kind,video) => {
+    if (permissionsActive) uploadFrame(kind,video).catch(pauseConnection);
   };
-  snapshot('selfie', camera);
-  snapshot('screen', screen);
   clearInterval(snapshots);
   clearInterval(selfies);
   snapshots = setInterval(() => snapshot('screen',screen), 10000);
   selfies = setInterval(() => snapshot('selfie',camera), 30000);
 }
+function pauseConnection() {
+  if (!permissionsActive) return;
+  permissionsActive = false;
+  handleDevices = () => {};
+  cameraCheck(currentPosition);
+  fail();
+}
+window.addEventListener('offline',pauseConnection);
 function renderResult(result) {
   stage = 'complete';
   permissionsActive = false;
@@ -136,6 +151,7 @@ function cameraCheck(resume) {
       update();
     });
   }
+  let starting = false;
   function update() {
     const missing = missingDevices(streams);
     for (const node of checks.querySelectorAll('[data-device]')) {
@@ -143,26 +159,37 @@ function cameraCheck(resume) {
       node.textContent = node.dataset.device + ': ' +
         (missing & bit ? 'DENIED' : 'GRANTED');
     }
-    start.disabled = !canStart(missing);
-    app.querySelector('#device-error').textContent = start.disabled ? deviceMessage : '';
+    start.disabled = starting || !canStart(missing);
+    app.querySelector('#device-error').textContent = !canStart(missing) ? deviceMessage : '';
   }
   handleDevices = update;
   start.onclick = async () => {
-    if (!canStart(missingDevices(streams))) return update();
-    start.disabled = true;
+    if (starting || !canStart(missingDevices(streams))) return update();
+    starting = true;
+    update();
     try {
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
       await edge('livekit-token');
+      await Promise.all([uploadFrame('selfie',camera),uploadFrame('screen',screen)]);
+      const state = await call('resume');
+      const position = state.module === attempt.module ? resume ?? 1 : 1;
+      attempt.module = state.module;
+      attempt.module_started_at = state.module_started_at;
+      if (!canStart(missingDevices(streams))) {
+        permissionsActive = true;
+        await monitorDevices();
+        return;
+      }
       permissionsActive = true;
       evidenceTimers();
       handleDevices = monitorDevices;
-      await question(resume ?? 1);
+      await question(position);
       await monitorDevices();
     } catch {
       fail();
-      if (start.isConnected) update();
+      if (start.isConnected) { starting = false; update(); }
     }
   };
   update();

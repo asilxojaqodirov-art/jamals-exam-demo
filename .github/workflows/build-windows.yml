@@ -22,12 +22,22 @@ jobs:
         run: |
           npm test
           node build.js
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
       - name: Build the Windows installer
+        id: tauri
+        continue-on-error: true
         working-directory: windows-native
         run: npx --yes --package @tauri-apps/cli@2.8.4 tauri build --bundles nsis
-      - name: Upload installer
+      - name: Build fallback Windows app
+        if: steps.tauri.outcome == 'failure'
+        run: dotnet publish windows-native/wpf/JamalsExam.csproj -c Release -r win-x64 --self-contained true -o windows-output
+      - name: Upload Windows application
         uses: actions/upload-artifact@v4
         with:
           name: jamals-exam-windows-staging
-          path: windows-native/src-tauri/target/release/bundle/nsis/*.exe
+          path: |
+            windows-native/src-tauri/target/release/bundle/nsis/*.exe
+            windows-output/**
           if-no-files-found: error
