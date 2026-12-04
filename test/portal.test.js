@@ -51,6 +51,8 @@ test('camera, mic, and screen must all be active before start', () => {
   const interrupted = { getTracks: () => [{readyState:'ended',muted:false,enabled:true}] };
   assert.equal(canStart(missingDevices({Camera:live,Mic:live,Screen:live})),true);
   assert.equal(canStart(missingDevices({Camera:live,Mic:interrupted,Screen:live})),false);
+  const silentMic = { getTracks: () => [{...liveTrack,muted:true,enabled:false}] };
+  assert.equal(missingDevices({Camera:live,Mic:silentMic,Screen:live}),0);
   assert.equal(canStart(3,1),false);
   const devices = {Camera:live,Mic:live};
   const screen = track => ({getVideoTracks: () => [track]});

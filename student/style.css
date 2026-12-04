@@ -3,3 +3,7 @@
 #device-error{color:#ffb6a8}#passage,h2,.stack button{white-space:pre-wrap}
 
 .panel,fieldset,article{background:#1A2A25}.timer-warning{color:#ffce9d}.panel:has(>dl)>h2{font-size:clamp(2.5rem,8vw,4rem)}
+
+.leaderboard-scroll{overflow:auto}
+.leaderboard-scroll table{width:100%;border-collapse:collapse}
+.leaderboard-scroll :is(th,td){padding:.5rem;text-align:left;white-space:nowrap}

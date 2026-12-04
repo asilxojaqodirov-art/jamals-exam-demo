@@ -5,8 +5,8 @@ export function missingDevices(streams) {
   return Object.entries(deviceBits).reduce((mask, [device, bit]) => {
     const stream = streams[device];
     const track = device === 'Screen' ? stream?.getVideoTracks()[0] : stream?.getTracks()[0];
-    const active = track?.readyState === 'live' && track.enabled === true &&
-      (device === 'Screen' || !track.muted);
+    const active = track?.readyState === 'live' && (device === 'Mic' ||
+      (track.enabled === true && (device === 'Screen' || !track.muted)));
     return active ? mask : mask | bit;
   }, 0);
 }
@@ -29,5 +29,5 @@ export async function acquireDevice(device, media = navigator.mediaDevices) {
     }
     return stream;
   }
-  return media.getUserMedia({ video: device === 'Camera', audio: device === 'Mic' });
+  return media.getUserMedia(device === 'Mic' ? { audio:true } : { video:true, audio:false });
 }

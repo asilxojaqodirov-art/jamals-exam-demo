@@ -33,6 +33,7 @@ const table = (name, query) => request('/rest/v1/jamals_'+name+'?'+query, author
 const staffRpc = (name, params) => rpc(name, params, authorized());
 
 function login() {
+  document.body.classList.remove('staff');
   renderId++;
   clearInterval(interval);
   app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form>';
@@ -58,7 +59,8 @@ function login() {
 function shell() {
   app.replaceChildren();
   const header = element('div', null, app);
-  header.className = 'row';
+  document.body.classList.add('staff');
+  header.className = 'row staff-header';
   element('h1','Staff portal', header);
   element('span',role,header);
   action('Sign out', header, async () => {
@@ -67,10 +69,34 @@ function shell() {
     login();
     await request('/auth/v1/logout', { method:'POST', ...options });
   });
+  const menu = element('button','☰',header);
+  menu.className = 'menu-toggle';
+  menu.setAttribute('aria-label','Staff menu');
+  menu.setAttribute('aria-controls','staff-nav');
+  const backdrop = element('button',null,app);
+  backdrop.className = 'menu-backdrop';
+  backdrop.tabIndex = -1;
+  backdrop.setAttribute('aria-hidden','true');
   const navigation = element('nav', null, app);
+  navigation.id = 'staff-nav';
+  const openMenu = (open, restoreFocus = false) => {
+    app.classList.toggle('menu-open',open);
+    menu.setAttribute('aria-expanded',String(open));
+    if (open) navigation.querySelector('[aria-pressed=true]')?.focus();
+    if (restoreFocus) menu.focus();
+  };
+  openMenu(false);
+  menu.onclick = () => openMenu(!app.classList.contains('menu-open'));
+  backdrop.onclick = () => openMenu(false,true);
+  app.onkeydown = event => {
+    if (event.key === 'Escape' && app.classList.contains('menu-open')) openMenu(false,true);
+  };
   navigation.setAttribute('aria-label','Staff sections');
   for (const tab of tabs) {
-    const button = action(tab, navigation, () => show(tab));
+    const button = action(tab, navigation, () => {
+      openMenu(false,app.classList.contains('menu-open'));
+      return show(tab);
+    });
     button.dataset.tab = tab;
   }
   panel = element('section', null, app);
@@ -150,6 +176,30 @@ async function attemptDetails(attempt, exam, parent) {
   parent.replaceChildren(detail);
 }
 
+function groupProgress(parent, groups, rankings) {
+  parent.replaceChildren();
+  if (!groups.length) element('p','No code batches found.',parent);
+  for (const group of groups) {
+    const card = element('article',null,parent);
+    element('h3',group.group_name,card);
+    const progress = element('progress',null,card);
+    Object.assign(progress,{max:group.total,value:group.finished});
+    progress.setAttribute('aria-label',group.group_name+' completion');
+    element('p',group.finished+' / '+group.total+' finished',card);
+    if (!group.completed_at) {
+      element('p','Leaderboard unlocks once everyone in your group finishes',card);
+      const pending = element('ul',null,card);
+      for (const name of group.pending) element('li',name,pending);
+      continue;
+    }
+    const banner = element('p','Group '+group.group_name+' complete - leaderboard unlocked',card);
+    banner.setAttribute('role','status');
+    if (rankings) rows(card,['Rank','Name','Group','Reading %','Writing %','Math %','Total %','Result','Time'],
+      group.rows.map(a=>[a.rank,a.name,a.group_name,a.reading,a.writing,a.math,a.total,a.result,
+        new Date(a.finished_at).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'})]));
+  }
+}
+
 async function show(tab) {
   clearInterval(interval);
   const id = ++renderId;
@@ -217,9 +267,34 @@ async function show(tab) {
         response.textContent = JSON.stringify(await staffRpc('generate_codes',{p_exam:picker.value,p_count:count.valueAsNumber}));
       });
     } else if (tab === 'Results' || tab === 'Rankings') {
+      const progress = element('section',null,body);
+      progress.setAttribute('aria-label','Group progress');
+      let previous;
+      let refreshing = false;
+      const refresh = async () => {
+        if (refreshing) return;
+        refreshing = true;
+        try {
+          const groups = await staffRpc('staff_leaderboards');
+          const snapshot = JSON.stringify(groups);
+          if (id === renderId && snapshot !== previous) {
+            groupProgress(progress,groups,tab === 'Rankings');
+            previous = snapshot;
+          }
+        } finally { refreshing = false; }
+      };
+      if (tab === 'Rankings') {
+        await refresh();
+        if (id !== renderId) return;
+        content.replaceChildren(body);
+        interval = setInterval(() => refresh().catch(() => {}),5000);
+        return;
+      }
       const [data, examList, roster] = await Promise.all([
-        results(), exams(), tab === 'Results' ? table('rosters','select=student_name,group_name,banned&banned=eq.true') : [],
+        results(), exams(), table('rosters','select=student_name,group_name,banned&banned=eq.true'),refresh(),
       ]);
+      if (id !== renderId) return;
+      interval = setInterval(() => refresh().catch(() => {}),5000);
       const lookup = new Map(examList.map(exam=>[exam.id,exam]));
       const controls = element('div',null,body);
       controls.className = 'row';
@@ -232,11 +307,7 @@ async function show(tab) {
       for (const label of ['PASS','FAIL','BORDERLINE','ABANDONED','BANNED']) element('option',label,filter).value = label;
       const list = element('div',null,body);
       const details = element('div',null,body);
-      const score = a => ((a.reading_pct+a.writing_pct)/2+a.math_pct)/2;
-      const pool = tab === 'Rankings'
-        ? data.filter(a => [a.reading_pct,a.writing_pct,a.math_pct].every(Number.isFinite)).sort((a,b)=>score(b)-score(a))
-        : [...data,...roster];
-      const visible = () => pool.filter(a=>matchesAttempt(a, search.value,filter.value));
+      const visible = () => [...data,...roster].filter(a=>matchesAttempt(a,search.value,filter.value));
       const headings = ['Student','Code suffix','Group','Status','Reading %','Writing %','Math %','Result'];
       const values = a => [a.student_name,a.code_label,a.group_name ?? lookup.get(a.exam_id)?.group_name,
         statusLabel(a),a.reading_pct,a.writing_pct,a.math_pct,a.result];
@@ -247,7 +318,7 @@ async function show(tab) {
           const cell = element('div');
           if (a.id) action('View attempt',cell,()=>attemptDetails(a,lookup.get(a.exam_id),details));
           const cells = values(a);
-          if (tab === 'Results' && a.id) cells[7]=verdictControl(a);
+          if (a.id) cells[7]=verdictControl(a);
           return [...cells,cell];
         }));
       };

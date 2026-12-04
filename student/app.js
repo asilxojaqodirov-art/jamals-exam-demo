@@ -10,7 +10,7 @@ let attempt, heartbeat, snapshots, selfies, camera, screen, stage, clock;
 let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
-let board;
+let board, micGrace;
 
 function page(title, html) {
   clearInterval(clock);
@@ -73,8 +73,40 @@ function instructions() {
     '<button class="primary">Device checks</button>');
   bind('button', cameraCheck);
 }
-function watchTrack(track) {
-  for (const event of ['ended','mute','unmute']) track.addEventListener(event, () => handleDevices());
+function useStream(device, stream) {
+  if (device === 'Mic') {
+    clearTimeout(micGrace);
+    micGrace = undefined;
+  }
+  streams[device]?.getTracks().forEach(track => track.stop());
+  streams[device] = stream;
+  for (const track of stream.getTracks()) {
+    if (device === 'Mic') {
+      track.addEventListener('ended', () => recoverMic(stream), { once:true });
+    } else {
+      for (const event of ['ended','mute','unmute']) track.addEventListener(event, () => handleDevices());
+    }
+  }
+  if (device === 'Camera') camera = videoFor(stream);
+  if (device === 'Screen') screen = videoFor(stream);
+}
+function recoverMic(previous) {
+  if (previous !== streams.Mic || stage === 'complete') return;
+  if (!permissionsActive) return handleDevices();
+  const timer = setTimeout(() => {
+    micGrace = undefined;
+    handleDevices();
+  }, 5000);
+  micGrace = timer;
+  acquireDevice('Mic').then(stream => {
+    if (micGrace !== timer || previous !== streams.Mic ||
+        (missingDevices({Mic:stream}) & deviceBits.Mic)) {
+      stream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    useStream('Mic',stream);
+    handleDevices();
+  }).catch(() => {});
 }
 async function uploadFrame(kind,video) {
   for (let tries=0; tries<20; tries++) {
@@ -104,15 +136,71 @@ function pauseConnection() {
   fail();
 }
 window.addEventListener('offline',pauseConnection);
+const savedResultKey = 'jamals-staging-own-result';
+function showLeaderboard(parent, group) {
+  parent.replaceChildren();
+  const add = (tag,text,target=parent) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    target.append(node);
+    return node;
+  };
+  if (!group?.completed_at) {
+    add('p','Leaderboard unlocks once everyone in your group finishes');
+    if (!group) return;
+    add('p',group.finished+' / '+group.total+' finished');
+    const pending = add('ul');
+    group.pending.forEach(name => add('li',name,pending));
+    return;
+  }
+  add('h3','Leaderboard unlocked');
+  const own = group.rows.find(row => row.attempt_id === group.own_attempt_id);
+  if (own) add('p','Your rank: '+own.rank);
+  const wrapper = add('div');
+  wrapper.className = 'leaderboard-scroll';
+  const table = add('table',null,wrapper);
+  const header = add('tr',null,add('thead',null,table));
+  ['Rank','Name','Group','Reading %','Writing %','Math %','Total %','Result','Time']
+    .forEach(label => { add('th',label,header).scope = 'col'; });
+  const body = add('tbody',null,table);
+  for (const entry of group.rows) {
+    const row = add('tr',null,body);
+    const time = new Date(entry.finished_at).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'});
+    [entry.rank,entry.name,entry.group_name,entry.reading,entry.writing,entry.math,entry.total,entry.result,time]
+      .forEach(value => add('td',value ?? '—',row));
+  }
+}
 function renderResult(result) {
   stage = 'complete';
+  clearTimeout(micGrace);
+  micGrace = undefined;
   permissionsActive = false;
   handleDevices = () => {};
   clearInterval(heartbeat);
   clearInterval(snapshots);
   clearInterval(selfies);
   Object.values(streams).forEach(stream => stream.getTracks().forEach(track => track.stop()));
-  page('Result', '<h2></h2><dl></dl>');
+  try {
+    sessionStorage.setItem(savedResultKey,JSON.stringify({ token:attempt.token,result }));
+  } catch { /* The result is available in the current page. */ }
+  page('Result', '<h2></h2><dl></dl><p>Passing requires at least 60% in the Reading and Writing average and at least 60% in Math.</p><section id="leaderboard" aria-label="Group leaderboard"></section>');
+  const leaderboard = app.querySelector('#leaderboard');
+  showLeaderboard(leaderboard,null);
+  let previous;
+  const refresh = async () => {
+    if (!leaderboard.isConnected) return;
+    try {
+      const group = await call('student_leaderboard');
+      const snapshot = JSON.stringify(group);
+      if (group && snapshot !== previous) {
+        showLeaderboard(leaderboard,group);
+        previous = snapshot;
+      }
+      if (group?.completed_at) return;
+    } catch { /* Keep the student's result visible during a retry. */ }
+    setTimeout(refresh,5000);
+  };
+  refresh();
   app.querySelector('h2').textContent = result.result;
   for (const key of ['reading','writing','english','math']) {
     if (result[key] == null) continue;
@@ -142,11 +230,7 @@ function cameraCheck(resume) {
     bind('#'+button.id, async () => {
       try {
         const stream = await acquireDevice(device);
-        streams[device]?.getTracks().forEach(track => track.stop());
-        streams[device] = stream;
-        stream.getTracks().forEach(watchTrack);
-        if (device === 'Camera') camera = videoFor(stream);
-        if (device === 'Screen') screen = videoFor(stream);
+        useStream(device,stream);
       } catch { /* The permission row shows the denied state. */ }
       update();
     });
@@ -196,7 +280,8 @@ function cameraCheck(resume) {
 }
 let currentPosition = 1;
 async function monitorDevices() {
-  if (!permissionsActive || canStart(missingDevices(streams))) return;
+  const missingMask = missingDevices(streams) & (micGrace === undefined ? 7 : ~deviceBits.Mic);
+  if (!permissionsActive || canStart(missingMask)) return;
   permissionsActive = false;
   const position = currentPosition;
   page('Exam paused', '<p>A required device disconnected. Recording the interruption…</p>');
@@ -216,7 +301,6 @@ async function monitorDevices() {
       bind('#retry-drop',report);
     }
   };
-  const missingMask = missingDevices(streams);
   handleDevices = () => {};
   await report();
 }
@@ -304,4 +388,11 @@ async function advance() {
 window.addEventListener('pagehide', () => {
   if (attempt?.token && stage !== 'complete') call('abort', { p_reason: 'window_close' }, { keepalive: true }).catch(() => {});
 });
-login();
+let savedResult;
+try { savedResult = JSON.parse(sessionStorage.getItem(savedResultKey)); } catch {}
+if (savedResult?.token && savedResult.result?.result) {
+  attempt = {token:savedResult.token};
+  renderResult(savedResult.result);
+} else {
+  login();
+}
