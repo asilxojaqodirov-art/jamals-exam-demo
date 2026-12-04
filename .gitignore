@@ -6,3 +6,4 @@ windows-native/src-tauri/target/
 windows-native/wpf/bin/
 windows-native/wpf/obj/
 windows-output/
+node_modules/

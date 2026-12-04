@@ -20,8 +20,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: Verify and stage the student app
         run: |
+          npm ci
           npm test
           node build.js
+          if (-not (Test-Path dist/student/livekit.mjs)) { throw 'LiveKit SDK missing from student bundle.' }
           $student = Get-ChildItem dist/student -Filter '*.js'
           if (Select-String -Path $student.FullName -SimpleMatch 'display-capture') {
             throw 'The packaged student code contains a display-capture Permissions API check.'

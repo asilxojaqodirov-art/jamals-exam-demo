@@ -1,15 +1,18 @@
+import { users } from './users.js';
+import { ranking } from './ranking.js';
+import { wall } from './live.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
 
 const tabs = ['Dashboard','Start Exam','Live Monitoring','Results','Rankings','Teachers',
-  'Students/Bans','Question Bank','Snapshots','Logs','Settings'];
+  'Students/Bans','Users','Question Bank','Snapshots','Logs','Settings'];
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
 const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at';
 let session, role, panel, interval, renderId = 0;
-let catalog, groupPicker, selectedGroup;
+let catalog, groupPicker, selectedGroup, monitorWall;
 const message = 'Xatolik yuz berdi, proktorga murojaat qiling';
 
 function element(tag, value, parent) {
@@ -35,6 +38,7 @@ const staffRpc = (name, params) => rpc(name, params, authorized());
 
 function login() {
   document.body.classList.remove('staff');
+  monitorWall?.stop();
   renderId++;
   clearInterval(interval);
   app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form>';
@@ -277,15 +281,11 @@ function groupProgress(parent, groups, rankings) {
     element('p',group.finished+' / '+group.total+' finished',card);
     if (!group.completed_at) {
       element('p','Leaderboard unlocks once everyone in your group finishes',card);
-      const pending = element('ul',null,card);
-      for (const name of group.pending) element('li',name,pending);
       continue;
     }
     const banner = element('p','Group '+group.group_name+' complete - leaderboard unlocked',card);
     banner.setAttribute('role','status');
-    if (rankings) rows(card,['Rank','Name','Group','Reading %','Writing %','Math %','Total %','Result','Time'],
-      group.rows.map(a=>[a.rank,a.name,a.group_name,a.reading,a.writing,a.math,a.total,a.result,
-        new Date(a.finished_at).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'})]));
+    if (rankings) ranking(card,group.rows);
   }
 }
 
@@ -326,8 +326,17 @@ async function questionBank(body, view) {
     });
     const review = element('details',null,editor);
     element('summary','Review '+questions.length+' questions',review);
-    rows(review,['Section','Question','A','B','C','D','Answer'],
-      questions.map(q=>[q.section,q.prompt,...q.options,'ABCD'[q.correct]]));
+    const filter = element('select',null,element('label','Section ',review));
+    element('option','All sections',filter).value='';
+    for (const label of ['Reading','Writing','Math']) element('option',label,filter).value=label;
+    const list=element('div',null,review);
+    filter.onchange=()=>{
+      list.replaceChildren();
+      rows(list,['Section','Question','A','B','C','D','Answer'],questions
+        .filter(q=>!filter.value||q.section===filter.value)
+        .map(q=>[q.section,q.prompt,...q.options,'ABCD'[q.correct]]));
+    };
+    filter.onchange();
   };
   selector.onchange = () => open().catch(()=>{alert.textContent=message;});
   if (banks.length) await open();
@@ -379,8 +388,115 @@ async function settings(body,group) {
   if (!roster.length) element('p','Add students to this group first.',access);
 }
 
+async function attendanceView(body,group,view) {
+  const [data, initial] = await Promise.all([
+    exams(group),
+    table('rosters','select=id,student_name&level=eq.Foundation&banned=eq.false&order=student_name'+groupFilter(group)),
+  ]);
+  let roster=initial;
+  const ready=new Map();
+  const issued=new Set();
+  const setup=element('article',null,body);
+  element('h3','Attendance',setup);
+  element('p',group.name+' · '+group.track,setup);
+  const examField=element('select',null,element('label','Exam ',setup));
+  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent'}).format(new Date());
+  for(const exam of data.filter(exam=>exam.enabled && exam.exam_date===today))
+    element('option',exam.title,examField).value=exam.id;
+  if (!examField.options.length) element('p','No exam is scheduled for today in this group.',setup);
+  const rosterNote=element('p',null,setup);
+  const mayEnroll=role!=='Teacher' || group.teacher_id===session.user?.id;
+  if(mayEnroll){
+    const add=element('details',null,setup);
+    element('summary','+ Add students',add);
+    const names=element('textarea',null,element('label','Student names, one per line',add));
+    names.rows=3;
+    action('Add to this exam list',add,async()=>{
+      const list=names.value.split(/\r?\n/).map(name=>name.trim()).filter(Boolean);
+      if (!list.length) return;
+      const previous=new Set(roster.map(person=>person.id));
+      await staffRpc('enroll_students',{p_group:group.id,p_names:list});
+      roster=await table('rosters','select=id,student_name&level=eq.Foundation&banned=eq.false&order=student_name'+groupFilter(group));
+      names.value='';
+      add.open=false;
+      const ids=checked();
+      for(const person of roster) if(!previous.has(person.id)) ids.add(person.id);
+      render();
+    });
+  }
+  const cards=element('div',null,setup);
+  cards.className='attendance-cards';
+  const count=element('p',null,setup);
+  count.setAttribute('role','status');
+  const assignment=element('section',null,body);
+  const tested=new Set();
+  function checked(){
+    const id=examField.value;
+    if(!ready.has(id)) ready.set(id,new Set());
+    return ready.get(id);
+  }
+  const issue=role==='Admin' && action('Assign codes to Ready students',setup,async()=>{
+    const exam=examField.value;
+    const students=[...checked()].filter(id=>!tested.has(id));
+    const codes=await staffRpc('issue_attendance',{p_exam:exam,p_students:students});
+    issued.add(exam);
+    assignment.replaceChildren();
+    element('h3','Assigned codes',assignment);
+    rows(assignment,['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code]));
+    action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
+    setTimeout(render,0);
+  });
+  function render(){
+    if(view!==renderId) return;
+    const ids=checked();
+    const locked=issued.has(examField.value);
+    rosterNote.textContent=roster.length?'':'Who is taking the exam? Add student names to this group.';
+    cards.replaceChildren();
+    for(const person of roster){
+      const card=element('article',null,cards);
+      const icon=element('span',person.student_name.trim()[0].toUpperCase(),card);
+      icon.className='attendance-avatar';
+      const caption=element('div',null,card);
+      element('strong',person.student_name,caption);
+      element('small',group.name+' · '+group.track,caption);
+      const done=tested.has(person.id);
+      const present=ids.has(person.id);
+      const state=element('small',done?'Already tested':present?'Ready':'Absent',caption);
+      state.dataset.attendance=done?'tested':present?'ready':'absent';
+      if (!done) {
+        const button=action(present?'−':'+',card,()=>{
+          if (present) ids.delete(person.id); else ids.add(person.id);
+          render();
+        });
+        button.setAttribute('aria-label',(present?'Mark absent: ':'Mark ready: ')+person.student_name);
+        button.disabled=locked;
+      }
+    }
+    const selected=roster.filter(person=>ids.has(person.id)&&!tested.has(person.id)).length;
+    count.textContent=selected+' Ready · '+(roster.length-selected-tested.size)+' Absent · '+tested.size+' Already tested';
+    if(issue) issue.disabled=locked||!examField.value||!selected||selected>100;
+  }
+  async function readTested(){
+    const id=examField.value;
+    const current=id?await staffRpc('attendance_state',{p_exam:id}):[];
+    if(id!==examField.value||view!==renderId) return;
+    tested.clear();
+    const registered=new Set(roster.map(person=>person.id));
+    current.filter(key=>registered.has(key)).forEach(key=>tested.add(key));
+    render();
+  }
+  examField.onchange=()=>{
+    assignment.replaceChildren();
+    readTested().catch(()=>{alert.textContent=message;});
+  };
+  await readTested();
+}
+
 async function show(tab) {
   clearInterval(interval);
+  monitorWall?.stop();
+  monitorWall=undefined;
+  app.dataset.view=tab;
   const id = ++renderId;
   const group = catalog?.groups.find(group => group.id === selectedGroup);
   const examIds = examQuery(group);
@@ -388,53 +504,115 @@ async function show(tab) {
   panel.replaceChildren(element('h2',tab));
   const content = element('div','Loading…',panel);
   try {
-    if (!group && !['Dashboard','Settings','Question Bank'].includes(tab)) {
+    if (!group && !['Dashboard','Settings','Question Bank','Users'].includes(tab)) {
       content.textContent = 'Choose a test group first.';
       return;
     }
     if (tab === 'Live Monitoring' || tab === 'Snapshots') {
       if (!examIds) { content.textContent = 'No exams scheduled.'; return; }
+      const widgets = new Map();
+      const isLive = tab === 'Live Monitoring';
+      const map = element('nav');
+      map.className = 'camera-map';
+      map.setAttribute('aria-label','Camera map');
       const grid = element('div');
-      grid.className = 'grid';
+      grid.className = 'cctv-grid';
+      const observer = isLive ? wall(
+        attemptId=>request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}}),
+        widgets
+      ) : undefined;
+      monitorWall=observer;
+      let next=1;
+      function select(card) {
+        const expanded = !card.classList.contains('focused');
+        for (const sibling of grid.children) sibling.classList.remove('focused','switching');
+        if (expanded) {
+          card.classList.add('focused','switching');
+          card.scrollIntoView({block:'nearest'});
+          setTimeout(()=>card.classList.remove('switching'),300);
+        }
+      }
       const refresh = async () => {
         const active = await table('attempts','select='+attemptFields+'&exam_id=in.('+examIds+
-          ')&status=eq.in_progress&order=last_seen.desc&limit=100');
-        const attempts = active.filter(online);
+          ')&status=eq.in_progress&order=student_name&limit=100');
+        const attempts = isLive ? active : active.filter(online);
+        const ids = attempts.filter(online).map(a=>a.id);
         if (id !== renderId) return;
-        const evidence = attempts.length ? await table('evidence',
-          'select=attempt_id,selfie_data,selfie_flag'+(tab === 'Live Monitoring' ? ',snapshot_data' : '')+
-          '&attempt_id=in.('+attempts.map(attempt=>attempt.id).join(',')+')') : [];
+        const [evidence,pauses] = ids.length ? await Promise.all([
+          table('evidence','select=attempt_id,selfie_data,selfie_flag,snapshot_data,updated_at&attempt_id=in.('+ids.join(',')+')'),
+          isLive ? staffRpc('live_pause_states',{p_attempts:ids}).catch(()=>({})) : {},
+        ]) : [[],{}];
         if (id !== renderId) return;
-        content.replaceChildren(grid);
-        grid.replaceChildren();
-        const lookup = new Map(evidence.map(item => [item.attempt_id,item]));
+        if (!grid.isConnected) content.replaceChildren(map,grid);
+        const lookup = new Map(evidence.map(item=>[item.attempt_id,item]));
+        const current = new Set();
         for (const attempt of attempts) {
           const item = lookup.get(attempt.id);
-          if (tab === 'Snapshots' && !item) continue;
-          const card = element('article',null,grid);
-          element('h3',attempt.student_name,card);
-          if (tab === 'Live Monitoring') {
-            const badge = element('p',online(attempt) ? 'LIVE' : 'OFFLINE',card);
-            badge.liveAttempt = attempt;
+          if (!isLive && !item) continue;
+          current.add(attempt.id);
+          let widget = widgets.get(attempt.id);
+          if (!widget) {
+            const card = element('article',null,grid);
+            card.className='camera-card';
+            card.dataset.attempt=attempt.id;
+            const cam='CAM '+String(next++).padStart(2,'0');
+            const mapButton=element('button',cam,map);
+            mapButton.setAttribute('aria-label',cam+' '+attempt.student_name);
+            mapButton.onclick=()=>select(card);
+            const title=element('button',cam+' · '+attempt.student_name,card);
+            title.className='camera-title';
+            title.onclick=()=>select(card);
+            const status=element('p',null,card);
+            const frame=element('div',null,card);
+            frame.className='camera-frame';
+            const images=element('div',null,frame);
+            images.className='camera-images';
+            const camera=element('video',null,frame);
+            const screen=element('video',null,frame);
+            for (const video of [camera,screen]) {
+              Object.assign(video,{autoplay:true,playsInline:true,muted:true,hidden:true});
+            }
+            screen.className='camera-pip';
+            const live=element('p','Snapshot fallback',card);
+            const time=element('time',null,card);
+            widget={card,mapButton,status,images,camera,screen,live,time};
+            widgets.set(attempt.id,widget);
+            observer?.observe(card);
           }
-          if (item?.selfie_flag) element('p',item.selfie_flag,card);
-          evidenceImage(item?.selfie_data,'Last selfie',card);
-          evidenceImage(item?.snapshot_data,'Last screen snapshot',card);
+          const dropped=pauses[attempt.id] || 0;
+          widget.online=online(attempt)&&!dropped;
+          const state=dropped?'PAUSED':widget.online?'ONLINE':'OFFLINE';
+          const reasons=[['Camera',1],['Mic',2],['Screen',4]].filter(([,bit])=>dropped&bit).map(([name])=>name);
+          widget.status.dataset.state=state;
+          widget.status.textContent=[state,...reasons,item?.selfie_flag].filter(Boolean).join(' · ');
+          if (widget.evidenceAt!==item?.updated_at) {
+            widget.images.replaceChildren();
+            evidenceImage(item?.selfie_data,'Last camera snapshot',widget.images);
+            evidenceImage(item?.snapshot_data,'Last screen snapshot',widget.images);
+            widget.time.textContent=item?.updated_at
+              ? 'Snapshot '+new Date(item.updated_at).toLocaleTimeString('en-GB',{timeZone:'Asia/Tashkent'}) : '';
+            widget.evidenceAt=item?.updated_at;
+          }
         }
-        if (!grid.children.length) element('p','No students are online in this group.',grid);
+        for (const [attemptId,widget] of widgets) if (!current.has(attemptId)) {
+          observer?.remove(widget.card);
+          widget.card.remove();
+          widget.mapButton.remove();
+          widgets.delete(attemptId);
+        }
+        observer?.update();
+        const empty=grid.querySelector('.camera-empty');
+        if (widgets.size) empty?.remove();
+        else if (!empty) element('p','No active attempts in this group.',grid).className='camera-empty';
       };
       await refresh();
-      if (tab === 'Live Monitoring' && id === renderId) {
-        let next = Date.now()+5000;
-        interval = setInterval(() => {
-          for (const badge of grid.querySelectorAll('p')) {
-            if (badge.liveAttempt) badge.textContent = online(badge.liveAttempt) ? 'LIVE' : 'OFFLINE';
-          }
-          if (Date.now() < next) return;
-          next = Infinity;
-          refresh().catch(() => { if (id === renderId) alert.textContent = message; })
-            .finally(() => { next = Date.now()+5000; });
-        },1000);
+      if (id === renderId) {
+        let busy = false;
+        interval=setInterval(()=>{
+          if (busy) return;
+          busy=true;
+          refresh().catch(()=>{if (id===renderId) alert.textContent=message;}).finally(()=>{busy=false;});
+        },5000);
       }
       return;
     }
@@ -454,63 +632,7 @@ async function show(tab) {
         }));
       }
     } else if (tab === 'Start Exam') {
-      const [data, roster] = await Promise.all([
-        exams(group),table('rosters','select=id,student_name&level=eq.Foundation&banned=eq.false&order=student_name'+groupFilter(group)),
-      ]);
-      const setup = element('article',null,body);
-      element('h3','Attendance',setup);
-      element('p',group.name+' · '+group.track,setup);
-      if (!roster.length) {
-        element('p','Who is taking the exam? Add one student name per line.',setup);
-        if (role !== 'Teacher' || group.teacher_id === session.user?.id) {
-          const names = element('textarea',null,element('label','Student names',setup));
-          names.rows = 5;
-          action('Add students',setup,async()=>{
-            const selected = names.value.split(/\r?\n/).map(name=>name.trim()).filter(Boolean);
-            if (!selected.length) return;
-            await staffRpc('enroll_students',{p_group:group.id,p_names:selected});
-            await show('Start Exam');
-          });
-        }
-      } else {
-        const today = new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tashkent'}).format(new Date());
-        const picker = element('select',null,element('label','Exam ',setup));
-        for (const exam of data.filter(exam => exam.enabled && exam.exam_date === today))
-          element('option',exam.title+' · '+exam.exam_date,picker).value = exam.id;
-        if (!picker.options.length) element('p','No exam is scheduled for today in this group.',setup);
-        const attendance = element('div',null,setup);
-        attendance.className = 'attendance';
-        const marks = roster.map(person=>{
-          const label = element('label',null,attendance);
-          const checkbox = element('input',null,label);
-          Object.assign(checkbox,{type:'checkbox',value:person.id});
-          element('span',person.student_name,label);
-          return checkbox;
-        });
-        const summary = element('p',null,setup);
-        summary.setAttribute('role','status');
-        action('Mark everyone here',setup,()=>{ marks.forEach(mark=>{mark.checked=true;}); updateAttendance(); });
-        const assignment = element('section',null,body);
-        let issued = false;
-        const issue = role==='Admin' && action('Assign codes to students here',setup,async()=>{
-          const selected = marks.filter(mark=>mark.checked).map(mark=>mark.value);
-          const codes = await staffRpc('issue_attendance',{p_exam:picker.value,p_students:selected});
-          issued = true;
-          marks.forEach(mark=>{mark.disabled=true;});
-          picker.disabled = true;
-          element('h3','Assigned codes',assignment);
-          rows(assignment,['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code]));
-          action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
-          setTimeout(updateAttendance,0);
-        });
-        function updateAttendance() {
-          const count = marks.filter(mark=>mark.checked).length;
-          summary.textContent = count+' of '+roster.length+' marked here'+(count>100?' · maximum 100 per batch':'');
-          if (issue) issue.disabled = issued || !picker.value || !count || count>100;
-        }
-        attendance.onchange = updateAttendance;
-        updateAttendance();
-      }
+      await attendanceView(body,group,id);
     } else if (tab === 'Results' || tab === 'Rankings') {
       const progress = element('section');
       progress.setAttribute('aria-label','Group progress');
@@ -603,6 +725,9 @@ async function show(tab) {
         }
         return [s.student_name,s.group_name,s.level,s.teacher_name,s.banned ? 'BANNED · '+s.ban_reason : 'Active',control];
       }));
+    } else if (tab === 'Users') {
+      if (role === 'Admin') await users(body,catalog.groups,staffRpc,{element,action,rows});
+      else element('p','Users is available to administrators.',body);
     } else if (tab === 'Question Bank') {
       if (role === 'Admin') await questionBank(body,id);
       else element('p','The question bank is available to administrators.',body);

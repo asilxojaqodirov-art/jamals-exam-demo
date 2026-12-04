@@ -1,3 +1,5 @@
+import { ranking } from './ranking.js';
+import { publisher } from './live.js';
 import { rpc, request } from './api.js';
 import { codePattern, remaining, positionForRpc } from './flow.js';
 import { acquireDevice, canStart, deviceBits, deviceMessage, missingDevices } from './devices.js';
@@ -10,7 +12,7 @@ let attempt, heartbeat, snapshots, selfies, camera, screen, stage, clock;
 let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
-let board, micGrace;
+let board, micGrace, liveMedia;
 
 function page(title, html) {
   clearInterval(clock);
@@ -89,6 +91,7 @@ function useStream(device, stream) {
   }
   if (device === 'Camera') camera = videoFor(stream);
   if (device === 'Screen') screen = videoFor(stream);
+  liveMedia?.update();
 }
 function recoverMic(previous) {
   if (previous !== streams.Mic || stage === 'complete') return;
@@ -131,6 +134,7 @@ function evidenceTimers() {
 function pauseConnection() {
   if (!permissionsActive) return;
   permissionsActive = false;
+  liveMedia?.stop();
   handleDevices = () => {};
   cameraCheck(currentPosition);
   fail();
@@ -149,32 +153,17 @@ function showLeaderboard(parent, group) {
     add('p','Leaderboard unlocks once everyone in your group finishes');
     if (!group) return;
     add('p',group.finished+' / '+group.total+' finished');
-    const pending = add('ul');
-    group.pending.forEach(name => add('li',name,pending));
     return;
   }
   add('h3','Leaderboard unlocked');
-  const own = group.rows.find(row => row.attempt_id === group.own_attempt_id);
-  if (own) add('p','Your rank: '+own.rank);
-  const wrapper = add('div');
-  wrapper.className = 'leaderboard-scroll';
-  const table = add('table',null,wrapper);
-  const header = add('tr',null,add('thead',null,table));
-  ['Rank','Name','Group','Reading %','Writing %','Math %','Total %','Result','Time']
-    .forEach(label => { add('th',label,header).scope = 'col'; });
-  const body = add('tbody',null,table);
-  for (const entry of group.rows) {
-    const row = add('tr',null,body);
-    const time = new Date(entry.finished_at).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'});
-    [entry.rank,entry.name,entry.group_name,entry.reading,entry.writing,entry.math,entry.total,entry.result,time]
-      .forEach(value => add('td',value ?? '—',row));
-  }
+  ranking(parent,group.rows,group.own_attempt_id);
 }
 function renderResult(result) {
   stage = 'complete';
   clearTimeout(micGrace);
   micGrace = undefined;
   permissionsActive = false;
+  liveMedia?.stop();
   handleDevices = () => {};
   clearInterval(heartbeat);
   clearInterval(snapshots);
@@ -255,7 +244,6 @@ function cameraCheck(resume) {
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
-      await edge('livekit-token');
       await Promise.all([uploadFrame('selfie',camera),uploadFrame('screen',screen)]);
       const state = await call('resume');
       const position = state.module === attempt.module ? resume ?? 1 : 1;
@@ -267,6 +255,8 @@ function cameraCheck(resume) {
         return;
       }
       permissionsActive = true;
+      liveMedia?.stop();
+      liveMedia = publisher(() => edge('livekit-token'),streams,()=>permissionsActive);
       evidenceTimers();
       handleDevices = monitorDevices;
       await question(position);
@@ -283,6 +273,7 @@ async function monitorDevices() {
   const missingMask = missingDevices(streams) & (micGrace === undefined ? 7 : ~deviceBits.Mic);
   if (!permissionsActive || canStart(missingMask)) return;
   permissionsActive = false;
+  liveMedia?.stop();
   const position = currentPosition;
   page('Exam paused', '<p>A required device disconnected. Recording the interruption…</p>');
   const report = async () => {
