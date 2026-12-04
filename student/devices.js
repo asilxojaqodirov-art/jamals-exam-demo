@@ -3,8 +3,11 @@ export const deviceMessage = 'Camera, Mic, and Screen are required to start. All
 
 export function missingDevices(streams) {
   return Object.entries(deviceBits).reduce((mask, [device, bit]) => {
-    const track = streams[device]?.getTracks()[0];
-    return track?.readyState === 'live' && !track.muted && track.enabled ? mask : mask | bit;
+    const stream = streams[device];
+    const track = device === 'Screen' ? stream?.getVideoTracks()[0] : stream?.getTracks()[0];
+    const active = track?.readyState === 'live' && track.enabled === true &&
+      (device === 'Screen' || !track.muted);
+    return active ? mask : mask | bit;
   }, 0);
 }
 

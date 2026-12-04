@@ -157,7 +157,7 @@ function cameraCheck(resume) {
     for (const node of checks.querySelectorAll('[data-device]')) {
       const bit = deviceBits[node.dataset.device];
       node.textContent = node.dataset.device + ': ' +
-        (missing & bit ? 'DENIED' : 'GRANTED');
+        (missing & bit ? 'NOT GRANTED' : 'GRANTED');
     }
     start.disabled = starting || !canStart(missing);
     app.querySelector('#device-error').textContent = !canStart(missing) ? deviceMessage : '';

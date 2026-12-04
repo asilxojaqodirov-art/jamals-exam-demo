@@ -46,11 +46,17 @@ test('student deployment assets contain no staff paths, grading keys or privileg
 test('camera, mic, and screen must all be active before start', () => {
   assert.equal(missingDevices({}),7);
   for (let missing=1; missing<=7; missing++) assert.equal(canStart(missing),false);
-  const live = { getTracks: () => [{readyState:'live',muted:false,enabled:true}] };
+  const liveTrack = {readyState:'live',muted:false,enabled:true};
+  const live = { getTracks: () => [liveTrack], getVideoTracks: () => [liveTrack] };
   const interrupted = { getTracks: () => [{readyState:'ended',muted:false,enabled:true}] };
   assert.equal(canStart(missingDevices({Camera:live,Mic:live,Screen:live})),true);
   assert.equal(canStart(missingDevices({Camera:live,Mic:interrupted,Screen:live})),false);
   assert.equal(canStart(3,1),false);
+  const devices = {Camera:live,Mic:live};
+  const screen = track => ({getVideoTracks: () => [track]});
+  assert.equal(missingDevices({...devices,Screen:screen({...liveTrack,muted:true})}),0);
+  assert.equal(missingDevices({...devices,Screen:screen({...liveTrack,enabled:false})}),4);
+  assert.equal(missingDevices({...devices,Screen:screen({...liveTrack,readyState:'ended'})}),4);
 });
 test('screen check rejects whole-monitor capture and stops the track', async () => {
   let stopped=false;
