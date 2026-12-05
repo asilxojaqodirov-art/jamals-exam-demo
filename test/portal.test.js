@@ -48,6 +48,9 @@ test('student deployment assets contain no staff paths, grading keys or privileg
   }
   const evidence=await readFile(new URL('../staging/functions/jamals-evidence/index.ts',import.meta.url),'utf8');
   assert.match(evidence,/jamals-exam-student-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
+  const livekit=await readFile(new URL('../staging/functions/livekit-token/index.ts',import.meta.url),'utf8');
+  assert.match(livekit,/jamals-exam-student-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
+  assert.match(livekit,/jamals-admin-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
 });
 
 test('camera, mic, and screen must all be active before start', () => {
