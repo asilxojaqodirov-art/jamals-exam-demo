@@ -6,6 +6,11 @@ test('data management exposes bulk choices and hard-protects the owner account s
   const ui=await readFile(new URL('../admin/data-management.js',import.meta.url),'utf8');
   const sql=await readFile(new URL('../staging/data-management.sql',import.meta.url),'utf8');
   const app=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
+  const css=await readFile(new URL('../admin/style.css',import.meta.url),'utf8');
+  assert.match(app,/EXAM OPERATIONS/);
+  assert.match(app,/LIBRARY & SETUP/);
+  assert.match(css,/grid-template-columns:276px minmax\(0,1fr\)/);
+  assert.match(css,/min-height:46px/);
   assert.match(app,/Data Management/);
   assert.match(ui,/Select all visible/);
   assert.match(ui,/Clear all exam activity/);

@@ -155,18 +155,38 @@ function shell() {
     if (event.key === 'Escape' && app.classList.contains('menu-open')) openMenu(false,true);
   };
   navigation.setAttribute('aria-label','Staff sections');
-  for (const tab of tabs) {
-    const button = element('button',tab,navigation);
+  const brand=element('div',null,navigation);brand.className='nav-brand';
+  element('span','J',brand).className='brand-mark';
+  const brandCopy=element('div',null,brand);brandCopy.className='brand-copy';
+  element('strong','JAMALS',brandCopy);element('span','EXAM CONSOLE',brandCopy);
+  const sections=[
+    {label:'WORKSPACE',tabs:['Dashboard']},
+    {label:'EXAM OPERATIONS',tabs:['Start Exam','Schedules','Live Monitoring']},
+    {label:'INSIGHTS',tabs:['Results','Rankings','Logs']},
+    {label:'PEOPLE',tabs:['Students/Bans','Teachers','Accommodations','Users','Data Management']},
+    {label:'LIBRARY & SETUP',tabs:['Question Bank','Snapshots','Settings']},
+  ];
+  const glyphs={'Dashboard':'⌂','Start Exam':'▶','Schedules':'▦','Live Monitoring':'◉','Results':'↗','Rankings':'♛',
+    'Logs':'≋','Students/Bans':'♙','Teachers':'♧','Accommodations':'♡','Users':'♧','Data Management':'⌘',
+    'Question Bank':'▤','Snapshots':'▧','Settings':'⚙'};
+  for (const section of sections) {
+    const group=element('div',null,navigation);group.className='nav-section';
+    element('span',section.label,group).className='nav-label';
+    for(const tab of section.tabs){
+    const button = element('button',null,group);
+    button.dataset.tab=tab;
+    const icon=element('span',glyphs[tab],button);icon.className='nav-icon';icon.setAttribute('aria-hidden','true');
+    element('span',tab,button).className='nav-title';
     button.onclick = () => {
       openMenu(false,app.classList.contains('menu-open'));
       clearTimeout(tabTimer);
       loadController?.abort();
       renderId=++renderSequence;
-      for(const item of navigation.children) item.removeAttribute('aria-busy');
+      for(const item of navigation.querySelectorAll('[data-tab]')) item.removeAttribute('aria-busy');
       button.setAttribute('aria-busy','true');
       tabTimer=setTimeout(()=>show(tab),150);
     };
-    button.dataset.tab = tab;
+    }
   }
   panel = element('section', null, app);
   selectedGroup = '';
@@ -547,7 +567,8 @@ function startRequestNotifications(){
     try{
       const requests=await globalRpc('device_exception_requests',{p_action:'list'});
       const tab=app.querySelector('[data-tab="Accommodations"]');
-      if(tab)tab.textContent='Accommodations'+(requests?.length?' · '+requests.length:'');
+      const title=tab?.querySelector('.nav-title');
+      if(title)title.textContent='Accommodations'+(requests?.length?' · '+requests.length:'');
     }catch{/* transient network/auth errors are retried next poll */}
   };
   update();requestBadgeTimer=setInterval(update,15000);
