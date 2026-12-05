@@ -589,6 +589,7 @@ async function show(tab) {
           card.scrollIntoView({block:'nearest'});
           setTimeout(()=>card.classList.remove('switching'),300);
         }
+        for (const item of grid.querySelectorAll('.camera-focus')) item.textContent=item.closest('.camera-card').classList.contains('focused')?'Unfocus':'Focus';
       }
       const refresh = async () => {
         const active = await table('attempts','select='+attemptFields+'&exam_id=in.('+examIds+
@@ -640,9 +641,16 @@ async function show(tab) {
             const frame=element('div',null,card);
             frame.className='camera-frame';
             frame.dataset.layout='split';
+            const focusButton=element('button','Focus',card);
+            focusButton.type='button';focusButton.className='camera-focus';
+            focusButton.onclick=()=>select(card);
             const viewControls=element('div',null,card);
             viewControls.className='camera-view-controls';
             if(isLive){
+              let switchTo='screen';
+              const switchButton=element('button','Switch to screen',viewControls);
+              switchButton.type='button';
+              switchButton.onclick=()=>{frame.dataset.layout=switchTo;switchButton.textContent='Switch to '+(switchTo==='screen'?'camera':'screen');switchTo=switchTo==='screen'?'camera':'screen';};
               for(const [layout,label] of [['split','Split'],['camera','Camera'],['screen','Screen']]){
                 const button=element('button',label,viewControls);
                 button.type='button';button.setAttribute('aria-pressed',String(layout==='split'));
@@ -652,15 +660,15 @@ async function show(tab) {
                 };
               }
             }
-            const images=element('div',null,frame);
-            images.className='camera-images';
             const camera=element('video',null,frame);
             const screen=element('video',null,frame);
             for (const video of [camera,screen]) {
               Object.assign(video,{autoplay:true,playsInline:true,muted:true,hidden:true});
             }
             screen.className='camera-pip';
-            const live=element('p','Snapshot fallback',card);
+            const images=element('div',null,card);
+            images.className='camera-images';
+            const live=element('p','Live video',card);
             const time=element('time',null,card);
             widget={card,mapButton,status,images,camera,screen,live,time};
             widgets.set(attempt.id,widget);
@@ -687,11 +695,10 @@ async function show(tab) {
           const old=(time,seconds)=>!time||Date.now()-Date.parse(time)>seconds*1000;
           widget.status.textContent=[state,...reasons,item?.selfie_flag,
             attempt.extra_minutes?('Accommodation +'+attempt.extra_minutes+' min'+(category?' · '+category:'')):null,
-            online(attempt)&&(old(item?.selfie_at,45)||old(item?.screen_at,20))?'Snapshot missing':null].filter(Boolean).join(' · ');
+            online(attempt)&&old(item?.selfie_at,330)?'Attendance selfie overdue':null].filter(Boolean).join(' · ');
           if (widget.evidenceAt!==item?.updated_at) {
             widget.images.replaceChildren();
-            evidenceImage(item?.selfie_data,'Last camera snapshot',widget.images);
-            evidenceImage(item?.snapshot_data,'Last screen snapshot',widget.images);
+            evidenceImage(item?.selfie_data,'Attendance selfie',widget.images);
             widget.time.textContent=item?.updated_at
               ? 'Snapshot '+new Date(item.updated_at).toLocaleTimeString('en-GB',{timeZone:'Asia/Tashkent'}) : '';
             widget.evidenceAt=item?.updated_at;

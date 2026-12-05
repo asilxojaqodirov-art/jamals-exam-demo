@@ -15,6 +15,24 @@ let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
 let board, micGrace, liveMedia;
+let appVersion;
+const updateNotice=document.createElement('aside');
+updateNotice.hidden=true;updateNotice.setAttribute('role','status');
+updateNotice.textContent='A Student web update is ready. It will install automatically when your exam session ends.';
+document.body.append(updateNotice);
+async function checkForUpdates(){
+  try{
+    const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});
+    if(!response.ok)return;
+    const latest=(await response.json()).version;
+    if(!appVersion){appVersion=latest;return;}
+    if(latest!==appVersion){
+      if(permissionsActive){updateNotice.hidden=false;return;}
+      location.reload();
+    }
+  }catch{/* Offline: retry on next interval. */}
+}
+checkForUpdates();setInterval(checkForUpdates,60000);
 
 function page(title, html) {
   clearInterval(clock);
@@ -321,7 +339,7 @@ function countdown(button, timer, module) {
   timer.after(warning);
   const update = () => {
     const seconds = remaining(module, attempt.module_started_at);
-    button.disabled = seconds > 0;
+    button.disabled = false;
     timer.textContent = seconds ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') : '';
     const text = module === 'break' || !seconds ? '' :
       seconds <= 60 ? '1 minute or less remaining' : seconds <= 300 ? '5 minutes or less remaining' : '';
@@ -365,7 +383,7 @@ async function question(position) {
       finally {
         buttons.forEach((button, i) => { button.disabled = state[i]; });
         const advanceButton = app.querySelector('#advance');
-        if (advanceButton && options.isConnected) advanceButton.disabled = remaining(module, attempt.module_started_at) > 0;
+        if (advanceButton && options.isConnected) advanceButton.disabled = false;
       }
     };
     options.append(button);

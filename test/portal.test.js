@@ -118,4 +118,14 @@ test('student streams adaptively and retains only periodic attendance selfies',a
   assert.match(live,/simulcast:device==='Camera'/);
   assert.match(admin,/frame\.dataset\.layout='split'/);
   assert.match(admin,/\['screen','Screen'\]/);
+  assert.match(admin,/Switch to screen/);
+  assert.match(admin,/camera-focus/);
+  assert.match(admin,/Attendance selfie/);
+  assert.doesNotMatch(admin,/Last screen snapshot/);
+  assert.match(source,/version\.json/);
+  assert.match(source,/setInterval\(checkForUpdates,60000\)/);
+  assert.match(source,/button\.disabled = false/);
+  const migration=await readFile(new URL('../staging/early-module-finish.sql',import.meta.url),'utf8');
+  assert.match(migration,/answer all questions before continuing/);
+  assert.match(migration,/answer all questions before submitting/);
 });
