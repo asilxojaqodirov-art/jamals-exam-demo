@@ -1,13 +1,14 @@
 import { schedules } from './schedules.js';
 import { examManager, accommodations, teachersDirectory } from './management.js';
 import { users } from './users.js';
+import { dataManagement } from './data-management.js';
 import { ranking } from './ranking.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
 
 const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','Rankings','Teachers',
-  'Students/Bans','Accommodations','Users','Question Bank','Snapshots','Logs','Settings'];
+  'Students/Bans','Accommodations','Users','Data Management','Question Bank','Snapshots','Logs','Settings'];
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
@@ -897,6 +898,9 @@ async function show(tab) {
     } else if (tab === 'Users') {
       if (role === 'Admin') await users(body,catalog.groups,staffRpc,{element,action,rows});
       else element('p','Users is available to administrators.',body);
+    } else if (tab === 'Data Management') {
+      if(role==='Admin') await dataManagement(body,staffRpc,{element,action,rows});
+      else element('p','Data Management is available to administrators.',body);
     } else if (tab === 'Question Bank') {
       if (role === 'Admin') await examManager(body,staffRpc,{element,action,rows},{questions:true});
       else element('p','The question bank is available to administrators.',body);
