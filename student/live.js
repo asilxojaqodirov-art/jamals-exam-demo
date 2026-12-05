@@ -5,10 +5,12 @@ export function publisher(credentials, streams, active) {
   const queue = callback => {
     chain = chain.then(callback).catch(() => {});
   };
+  // Higher ceilings improve clarity; WebRTC congestion control and LiveKit
+  // simulcast/dynacast adapt actual send/receive quality to available bandwidth.
   const sources = [
-    ['Camera',Track.Source.Camera,600_000,30],
-    ['Mic',Track.Source.Microphone,32_000],
-    ['Screen',Track.Source.ScreenShare,350_000,5],
+    ['Camera',Track.Source.Camera,1_500_000,30],
+    ['Mic',Track.Source.Microphone,64_000],
+    ['Screen',Track.Source.ScreenShare,2_500_000,15],
   ];
   async function sync() {
     if (!room || !active() || disposed) return;
@@ -20,9 +22,14 @@ export function publisher(credentials, streams, active) {
       if (previous) await participant.unpublishTrack(previous,false);
       if (!active() || disposed || track?.readyState !== 'live') continue;
       if (device !== 'Mic') {
-        await track.applyConstraints({width:{max:1280},height:{max:720},frameRate:{max:maxFramerate}}).catch(() => {});
+        const screenShare=device==='Screen';
+        await track.applyConstraints({
+          width:{ideal:screenShare?1920:1280,max:screenShare?1920:1280},
+          height:{ideal:screenShare?1080:720,max:screenShare?1080:720},
+          frameRate:{ideal:maxFramerate,max:maxFramerate},
+        }).catch(() => {});
       }
-      await participant.publishTrack(track,{source,simulcast:false,
+      await participant.publishTrack(track,{source,simulcast:device==='Camera',
         ...(device==='Mic' ? {audioPreset:{maxBitrate}} :
           device==='Screen' ? {screenShareEncoding:{maxBitrate,maxFramerate}} : {videoEncoding:{maxBitrate,maxFramerate}})});
     }

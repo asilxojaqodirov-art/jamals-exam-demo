@@ -639,6 +639,19 @@ async function show(tab) {
             const status=element('p',null,card);
             const frame=element('div',null,card);
             frame.className='camera-frame';
+            frame.dataset.layout='split';
+            const viewControls=element('div',null,card);
+            viewControls.className='camera-view-controls';
+            if(isLive){
+              for(const [layout,label] of [['split','Split'],['camera','Camera'],['screen','Screen']]){
+                const button=element('button',label,viewControls);
+                button.type='button';button.setAttribute('aria-pressed',String(layout==='split'));
+                button.onclick=()=>{
+                  frame.dataset.layout=layout;
+                  for(const peer of viewControls.children)peer.setAttribute('aria-pressed',String(peer===button));
+                };
+              }
+            }
             const images=element('div',null,frame);
             images.className='camera-images';
             const camera=element('video',null,frame);

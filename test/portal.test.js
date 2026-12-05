@@ -102,10 +102,20 @@ test('attempt lookup searches names and code suffixes without revealing codes', 
   assert.equal(sectionScore(60,30),'60% (18/30)');
 });
 
-test('student calls the staging Edge endpoints and uses server timers',async () => {
+test('student streams adaptively and retains only periodic attendance selfies',async () => {
   const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  const live=await readFile(new URL('../student/live.js',import.meta.url),'utf8');
+  const admin=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
   assert.match(source,/edge\('livekit-token'\)/);
   assert.match(source,/edge\('jamals-evidence'/);
   assert.match(source,/await call\('advance'\)/);
   assert.match(source,/await call\('submit'\)/);
+  assert.match(source,/setInterval\(\(\) => snapshot\('selfie',camera\), 300000\)/);
+  assert.doesNotMatch(source,/snapshot\('screen'/);
+  assert.match(source,/await uploadFrame\('selfie',camera\)/);
+  assert.match(live,/1_500_000/);
+  assert.match(live,/2_500_000/);
+  assert.match(live,/simulcast:device==='Camera'/);
+  assert.match(admin,/frame\.dataset\.layout='split'/);
+  assert.match(admin,/\['screen','Screen'\]/);
 });

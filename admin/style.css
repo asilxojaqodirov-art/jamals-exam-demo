@@ -120,3 +120,10 @@ input[type=checkbox],progress{accent-color:var(--green)}
 
 .guard-badge{padding:.65rem;border:2px solid #dfbd55;border-radius:.4rem;background:#3a301b;color:#ffe59c}.guard-badge[data-severity=red]{border-color:#f56e76;background:#4d2228;color:#ffd1d5}.guard-badge input{width:100%;margin:.5rem 0}
 .issued-codes table td:last-child{font:800 1.45rem/1.2 ui-monospace,monospace;letter-spacing:.18em;color:#f4d878;white-space:nowrap}
+.camera-view-controls{display:flex;gap:.35rem;margin:.45rem 0}
+.camera-view-controls button{padding:.3rem .65rem;font-size:.75rem}
+.camera-view-controls button[aria-pressed=true]{background:#3cb85c;color:#102218;border-color:#3cb85c}
+.camera-frame[data-layout=split]{display:grid;grid-template-columns:1fr 1fr;gap:.3rem;aspect-ratio:16/9}
+.camera-frame[data-layout=split] video{position:relative;inset:auto;width:100%;height:100%;max-height:none;object-fit:contain;border:1px solid #446f58;background:#101512}
+.camera-frame[data-layout=camera] .camera-pip,.camera-frame[data-layout=screen] video:not(.camera-pip){display:none!important}
+.camera-frame[data-layout=camera] video:not(.camera-pip),.camera-frame[data-layout=screen] .camera-pip{position:absolute;inset:0!important;width:100%!important;height:100%!important;max-height:none;object-fit:contain}

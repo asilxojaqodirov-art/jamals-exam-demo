@@ -10,7 +10,7 @@ import { examTools, videoFor, capture } from './tools.js';
 const app = document.querySelector('#app');
 const error = document.querySelector('#error');
 const fail = () => { error.textContent = 'Xatolik yuz berdi, proktorga murojaat qiling'; };
-let attempt, heartbeat, snapshots, selfies, camera, screen, stage, clock;
+let attempt, heartbeat, selfies, camera, screen, stage, clock;
 let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
@@ -142,10 +142,8 @@ function evidenceTimers() {
   const snapshot = (kind,video) => {
     if (permissionsActive) uploadFrame(kind,video).catch(()=>pauseConnection(true));
   };
-  clearInterval(snapshots);
   clearInterval(selfies);
-  snapshots = setInterval(() => snapshot('screen',screen), 10000);
-  selfies = setInterval(() => snapshot('selfie',camera), 30000);
+  selfies = setInterval(() => snapshot('selfie',camera), 300000);
 }
 function pauseConnection(snapshotMissing=false) {
   if (!permissionsActive) return;
@@ -184,7 +182,6 @@ function renderResult(result) {
   liveMedia?.stop();
   handleDevices = () => {};
   clearInterval(heartbeat);
-  clearInterval(snapshots);
   clearInterval(selfies);
   Object.values(streams).forEach(stream => stream.getTracks().forEach(track => track.stop()));
   try {
@@ -263,7 +260,7 @@ function cameraCheck(resume) {
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
-      await Promise.all([uploadFrame('selfie',camera),uploadFrame('screen',screen)]);
+      await uploadFrame('selfie',camera);
       const state = await call('resume');
       const position = state.module === attempt.module ? resume ?? 1 : 1;
       attempt.module = state.module;
