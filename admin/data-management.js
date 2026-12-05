@@ -4,7 +4,7 @@ export async function dataManagement(body, staffRpc, ui) {
   intro.className='muted';
   const toolbar=element('div',null,body);toolbar.className='row';
   const category=element('select',null,toolbar);
-  for(const [value,label] of [['students','Students'],['staff','Staff accounts']]){
+  for(const [value,label] of [['students','Students'],['staff','Staff accounts'],['groups','Test groups']]){
     const option=element('option',label,category);option.value=value;
   }
   const search=element('input',null,toolbar);search.type='search';search.placeholder='Filter by name or email';
@@ -12,9 +12,11 @@ export async function dataManagement(body, staffRpc, ui) {
   const listing=element('div',null,body);
   let records=[];
   const selected=new Set();
-  const label=()=>category.value==='staff'?'staff accounts':'students';
+  const label=()=>category.value==='staff'?'staff accounts':category.value==='groups'?'tagged test groups':'students';
   async function refresh(){
-    records=await staffRpc('data_management',{p_action:'list',p_kind:category.value,p_ids:[]});
+    if(category.value==='groups'){
+      records=await staffRpc('test_fixture_groups',{p_action:'list'});
+    } else records=await staffRpc('data_management',{p_action:'list',p_kind:category.value,p_ids:[]});
     selected.clear();render();
   }
   function render(){
@@ -24,7 +26,13 @@ export async function dataManagement(body, staffRpc, ui) {
       render();
     });all.className='secondary';
     const none=action('Clear selection',bulk,()=>{selected.clear();render();});none.className='secondary';
-    if(category.value==='students'){
+    if(category.value==='groups'){
+      action('Delete all tagged test groups',bulk,async()=>{
+        const count=records.length;if(!count)throw Error('There are no tagged test groups to delete.');
+        if(!window.confirm(`Permanently delete all ${count} tagged test groups and their associated test-only data? Ordinary groups will not be touched.`))return;
+        await staffRpc('test_fixture_groups',{p_action:'delete'});await refresh();
+      }).className='danger';
+    } else if(category.value==='students'){
       const del=action('Delete selected students',bulk,async()=>{
         const ids=[...selected];if(!ids.length)throw Error('Select at least one student.');
         if(!window.confirm(`Permanently delete ${ids.length} selected student roster record(s) and their related exam activity?`))return;
