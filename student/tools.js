@@ -1,13 +1,14 @@
 export function examTools(isMath, advanced) {
   const root = document.createElement('section');
-  root.innerHTML = '<details><summary>Blackboard</summary><button type="button">Clear board</button><div class="row"><button data-pan="-1">Pan left</button><button data-pan="1">Pan right</button><button data-pan="-2">Pan up</button><button data-pan="2">Pan down</button></div><canvas width="800" height="300" aria-label="Drawing board"></canvas></details>';
+  root.innerHTML = '<details class="blackboard"><summary>Blackboard</summary><div class="row"><button type="button" data-clear>Clear board</button><button type="button" data-drag aria-pressed="false">Move board: off</button><button data-pan="-1">Pan left</button><button data-pan="1">Pan right</button><button data-pan="-2">Pan up</button><button data-pan="2">Pan down</button></div><canvas width="1200" height="600" aria-label="Drawing board. Draw with pointer; enable Move board to pan by dragging."></canvas></details>';
   const canvas = root.querySelector('canvas');
   const context = canvas.getContext('2d');
   canvas.setAttribute('aria-label', 'Infinite drawing board');
-  let offset = [0, 0], previous;
+  const dragButton=root.querySelector('[data-drag]');
+  let offset = [0, 0], previous, dragMode=false, dragging=false, dragPoint;
   const lines = [];
   function draw() {
-    context.clearRect(0, 0, 800, 300);
+    context.clearRect(0, 0, canvas.width, canvas.height);
     context.strokeStyle = '#e4ebe7';
     context.lineWidth = 2;
     for (const [a,b] of lines) {
@@ -19,21 +20,30 @@ export function examTools(isMath, advanced) {
   }
   function point(event) {
     const box = canvas.getBoundingClientRect();
-    return [(event.clientX-box.left)*800/box.width+offset[0], (event.clientY-box.top)*300/box.height+offset[1]];
+    return [(event.clientX-box.left)*canvas.width/box.width+offset[0], (event.clientY-box.top)*canvas.height/box.height+offset[1]];
   }
+  dragButton.onclick=()=>{dragMode=!dragMode;dragButton.setAttribute('aria-pressed',String(dragMode));dragButton.textContent='Move board: '+(dragMode?'on':'off');canvas.style.cursor=dragMode?'grab':'crosshair';};
   canvas.onpointerdown = event => {
     canvas.setPointerCapture(event.pointerId);
-    previous = point(event);
+    if(dragMode){dragging=true;dragPoint=[event.clientX,event.clientY];canvas.style.cursor='grabbing';}
+    else previous = point(event);
   };
   canvas.onpointermove = event => {
+    if(dragging){
+      const box=canvas.getBoundingClientRect();
+      offset[0]-=(event.clientX-dragPoint[0])*canvas.width/box.width;
+      offset[1]-=(event.clientY-dragPoint[1])*canvas.height/box.height;
+      dragPoint=[event.clientX,event.clientY];draw();return;
+    }
     if (!previous) return;
     const next = point(event);
     lines.push([previous, next]);
     previous = next;
     draw();
   };
-  canvas.onlostpointercapture = () => { previous = undefined; };
-  root.querySelector('button').onclick = () => { lines.length = 0; draw(); };
+  canvas.onpointerup=()=>{dragging=false;previous=undefined;canvas.style.cursor=dragMode?'grab':'crosshair';};
+  canvas.onlostpointercapture = () => { previous = undefined;dragging=false; };
+  root.querySelector('[data-clear]').onclick = () => { lines.length = 0; draw(); };
   root.querySelectorAll('[data-pan]').forEach(button => {
     button.onclick = () => {
       const direction = Number(button.dataset.pan);

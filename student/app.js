@@ -10,15 +10,35 @@ import { examTools, videoFor, capture } from './tools.js';
 const app = document.querySelector('#app');
 const error = document.querySelector('#error');
 const fail = () => { error.textContent = 'Xatolik yuz berdi, proktorga murojaat qiling'; };
-let attempt, heartbeat, snapshots, selfies, camera, screen, stage, clock;
+let attempt, heartbeat, selfies, camera, screen, stage, clock, requestPoll;
 let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
 let board, micGrace, liveMedia;
+let appVersion;
+const updateNotice=document.createElement('aside');
+updateNotice.hidden=true;updateNotice.setAttribute('role','status');
+updateNotice.textContent='A Student web update is ready. It will install automatically when your exam session ends.';
+document.body.append(updateNotice);
+async function checkForUpdates(){
+  try{
+    const response=await fetch('./version.json?check='+Date.now(),{cache:'no-store'});
+    if(!response.ok)return;
+    const latest=(await response.json()).version;
+    if(!appVersion){appVersion=latest;return;}
+    if(latest!==appVersion){
+      if(permissionsActive){updateNotice.hidden=false;return;}
+      location.reload();
+    }
+  }catch{/* Offline: retry on next interval. */}
+}
+checkForUpdates();setInterval(checkForUpdates,60000);
 
 function page(title, html) {
   clearInterval(clock);
+  clearInterval(requestPoll);
   error.textContent = '';
+  app.dataset.screen=title.toLowerCase().replaceAll(/[^a-z0-9]+/g,'-');
   app.innerHTML = '<h1></h1><div class="panel">' + html + '</div>';
   app.querySelector('h1').textContent = title;
 }
@@ -35,7 +55,9 @@ function bind(selector, action) {
 const call = (name, body, options) => rpc(name, { p_token: attempt.token, ...body }, options);
 const edge = (name, body) => request('/functions/v1/'+name,{method:'POST',body:{token:attempt.token,...body}});
 const upload = (kind, image) => edge('jamals-evidence',{kind,image});
-const deviceState = (state, missing = missingDevices(streams)) =>
+const exemptionMask=()=>((attempt?.camera_exempt?deviceBits.Camera:0)|(attempt?.mic_exempt?deviceBits.Mic:0));
+const requiredMissing=()=>missingDevices(streams)&~exemptionMask();
+const deviceState = (state, missing = requiredMissing()) =>
   call('foundation_devices', { p_state: state, p_missing: missing });
 const guard=examGuard({active:()=>permissionsActive&&stage!=='complete',sessionActive:()=>!!attempt?.token&&stage!=='complete',video:()=>camera,
  report:(action,reason=null,event=null)=>call('guard',{p_action:action,p_reason:reason,p_event:event}),
@@ -82,6 +104,11 @@ function welcome() {
     const value = document.createElement('dd');
     value.textContent = attempt[key] ?? '—';
     list.append(label,value);
+  }
+  if(attempt.camera_exempt||attempt.mic_exempt){
+    const note=document.createElement('p');note.className='muted';
+    note.textContent='Admin-approved device exceptions: '+[attempt.camera_exempt?'camera (no camera attendance selfie or face checks)':'',attempt.mic_exempt?'microphone (no audio monitoring)':''].filter(Boolean).join('; ')+'.';
+    list.after(note);
   }
   bind('button', instructions);
 }
@@ -139,13 +166,13 @@ async function uploadFrame(kind,video) {
   throw new Error('Capture unavailable');
 }
 function evidenceTimers() {
+  clearInterval(selfies);
+  if(attempt?.camera_exempt)return;
   const snapshot = (kind,video) => {
     if (permissionsActive) uploadFrame(kind,video).catch(()=>pauseConnection(true));
   };
-  clearInterval(snapshots);
   clearInterval(selfies);
-  snapshots = setInterval(() => snapshot('screen',screen), 10000);
-  selfies = setInterval(() => snapshot('selfie',camera), 30000);
+  selfies = setInterval(() => snapshot('selfie',camera), 300000);
 }
 function pauseConnection(snapshotMissing=false) {
   if (!permissionsActive) return;
@@ -184,13 +211,14 @@ function renderResult(result) {
   liveMedia?.stop();
   handleDevices = () => {};
   clearInterval(heartbeat);
-  clearInterval(snapshots);
   clearInterval(selfies);
   Object.values(streams).forEach(stream => stream.getTracks().forEach(track => track.stop()));
   try {
     sessionStorage.setItem(savedResultKey,JSON.stringify({ token:attempt.token,result }));
   } catch { /* The result is available in the current page. */ }
-  page('Result', '<h2></h2><dl></dl><p>Passing requires at least 60% in the Reading and Writing average and at least 60% in Math.</p><section id="leaderboard" aria-label="Group leaderboard"></section>');
+  page('Result', '<div class="result-summary"><h2></h2><p>Passing requires at least 60% in the Reading and Writing average and at least 60% in Math.</p></div><dl class="result-scores"></dl><section id="leaderboard" aria-label="Group leaderboard"></section>');
+  app.querySelector('.panel').classList.add('result-panel');
+  app.querySelector('.result-summary h2').classList.add('result-verdict');
   const leaderboard = app.querySelector('#leaderboard');
   showLeaderboard(leaderboard,null);
   let previous;
@@ -214,9 +242,10 @@ function renderResult(result) {
     const label = document.createElement('dt');
     label.textContent = key === 'english' ? 'Reading + Writing average' : key[0].toUpperCase()+key.slice(1);
     const value = document.createElement('dd');
+    const card=document.createElement('div');card.className='score-card';
     const size = 30;
     value.textContent = result[key] + '%' + (key === 'english' ? '' : ' · '+Math.round(result[key]*size/100)+'/'+size);
-    app.querySelector('dl').append(label,value);
+    card.append(label,value);app.querySelector('dl').append(card);
   }
 }
 function cameraCheck(resume) {
@@ -231,44 +260,79 @@ function cameraCheck(resume) {
     status.dataset.device = device;
     const button = document.createElement('button');
     button.id = 'enable-'+device;
-    button.textContent = 'Allow '+device;
+    const exempt=(exemptionMask()&deviceBits[device])!==0;
+    button.textContent = exempt?'Not required (Admin approved)':'Allow '+device;
+    button.disabled=exempt;
     row.append(status, button);
     checks.append(row);
     bind('#'+button.id, async () => {
       try {
+        if(exemptionMask()&deviceBits[device])return;
         const stream = await acquireDevice(device);
         useStream(device,stream);
       } catch { /* The permission row shows the denied state. */ }
       update();
     });
   }
+  const requestBox=document.createElement('details');
+  requestBox.className='device-request';
+  requestBox.innerHTML='<summary>Missing a camera or microphone? Request an exception</summary><div class="row"><label><input type="checkbox" name="camera"> Request no-camera exception</label><label><input type="checkbox" name="mic"> Request no-microphone exception</label></div><label>Reason <select name="reason"><option value="">Choose a reason</option><option>Medical</option><option>Learning support</option><option>Other</option></select></label><label>Explain your request <textarea name="note" maxlength="400" required></textarea></label><button type="button">Send request to Admin</button><p role="status"></p>';
+  app.querySelector('.panel').append(requestBox);
+  const requestButton=requestBox.querySelector('button');
+  const requestMessage=requestBox.querySelector('[role=status]');
+  requestButton.onclick=async()=>{
+    const cameraRequested=requestBox.querySelector('[name=camera]').checked;
+    const micRequested=requestBox.querySelector('[name=mic]').checked;
+    const reason=requestBox.querySelector('[name=reason]').value;
+    const note=requestBox.querySelector('[name=note]').value.trim();
+    if((!cameraRequested&&!micRequested)||!reason||!note){requestMessage.textContent='Select at least one device, a reason, and explain the request.';return;}
+    requestButton.disabled=true;
+    try{
+      await call('device_exception_requests',{p_action:'request',p_camera:cameraRequested,p_mic:micRequested,p_reason:reason,p_note:note});
+      requestMessage.textContent='Request sent. You can start as soon as an Admin approves it.';
+      const check=async()=>{
+        try{
+          const state=await call('device_exception_requests',{p_action:'status'});
+          if(state.status==='approved'){
+            attempt.camera_exempt=state.camera_exempt;attempt.mic_exempt=state.mic_exempt;
+            requestMessage.textContent='Approved. Your device list is updated; press Start when ready.';update();clearInterval(requestPoll);
+          }else if(state.status==='denied'){
+            requestMessage.textContent='Request not approved. Please connect a device or contact your Admin.';clearInterval(requestPoll);
+          }else requestMessage.textContent='Request pending Admin review…';
+        }catch{/* Remain pending and retry shortly. */}
+      };
+      await check();requestPoll=setInterval(check,7000);
+    }catch{requestMessage.textContent='Could not send the request. Check the connection and retry.';}
+    finally{requestButton.disabled=false;}
+  };
   let starting = false;
   function update() {
     const missing = missingDevices(streams);
     for (const node of checks.querySelectorAll('[data-device]')) {
       const bit = deviceBits[node.dataset.device];
       node.textContent = node.dataset.device + ': ' +
-        (missing & bit ? 'NOT GRANTED' : 'GRANTED');
+        ((exemptionMask()&bit)?'EXEMPTED BY ADMIN':missing & bit ? 'NOT GRANTED' : 'GRANTED');
     }
-    start.disabled = starting || !canStart(missing);
-    app.querySelector('#device-error').textContent = !canStart(missing) ? deviceMessage : '';
+    const required=requiredMissing();
+    start.disabled = starting || !canStart(required);
+    app.querySelector('#device-error').textContent = !canStart(required) ? deviceMessage : '';
   }
   handleDevices = update;
   start.onclick = async () => {
-    if (starting || !canStart(missingDevices(streams))) return update();
+    if (starting || !canStart(requiredMissing())) return update();
     starting = true;
     update();
     try {
-      if(!await guard.check()){error.textContent='Show one face to the camera before starting.';starting=false;update();return;}
+      if(!attempt.camera_exempt&&!await guard.check()){error.textContent='Show one face to the camera before starting.';starting=false;update();return;}
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
-      await Promise.all([uploadFrame('selfie',camera),uploadFrame('screen',screen)]);
+      if(!attempt.camera_exempt)await uploadFrame('selfie',camera);
       const state = await call('resume');
       const position = state.module === attempt.module ? resume ?? 1 : 1;
       attempt.module = state.module;
       attempt.module_started_at = state.module_started_at;
-      if (!canStart(missingDevices(streams))) {
+      if (!canStart(requiredMissing())) {
         permissionsActive = true;
         await monitorDevices();
         return;
@@ -278,7 +342,7 @@ function cameraCheck(resume) {
       liveMedia?.stop();
       liveMedia = publisher(() => edge('livekit-token'),streams,()=>permissionsActive);
       evidenceTimers();
-      guard.start();
+      if(!attempt.camera_exempt)guard.start();
       handleDevices = monitorDevices;
       await question(position);
       await monitorDevices();
@@ -291,7 +355,7 @@ function cameraCheck(resume) {
 }
 let currentPosition = 1;
 async function monitorDevices() {
-  const missingMask = missingDevices(streams) & (micGrace === undefined ? 7 : ~deviceBits.Mic);
+  const missingMask = requiredMissing() & (micGrace === undefined ? 7 : ~deviceBits.Mic);
   if (!permissionsActive || canStart(missingMask)) return;
   permissionsActive = false;
   liveMedia?.stop();
@@ -324,7 +388,7 @@ function countdown(button, timer, module) {
   timer.after(warning);
   const update = () => {
     const seconds = remaining(module, attempt.module_started_at);
-    button.disabled = seconds > 0;
+    button.disabled = false;
     timer.textContent = seconds ? Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0') : '';
     const text = module === 'break' || !seconds ? '' :
       seconds <= 60 ? '1 minute or less remaining' : seconds <= 300 ? '5 minutes or less remaining' : '';
@@ -346,11 +410,15 @@ async function question(position) {
   }
   const q = await call('question', { p_position: positionForRpc(position) });
   if (!permissionsActive) return;
-  page(moduleLabel(module), '<p id="timer"></p><p id="position" class="muted"></p><p id="passage"></p><h2></h2><div class="stack" id="options"></div><div class="row"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
+  page(moduleLabel(module), '<div class="exam-topbar"><div class="exam-context"><small>JAMALS EXAM</small><strong></strong></div><div class="exam-clock"><small>TIME LEFT</small><p id="timer"></p></div><div class="exam-progress"><span id="position" class="muted"></span><progress id="module-progress"></progress></div></div><p id="passage"></p><h2></h2><div class="stack answer-options" id="options"></div><p id="sync-status" role="status" class="muted"></p><div class="row question-actions"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
+  app.querySelector('.exam-context strong').textContent=moduleLabel(module);
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
+  const moduleProgress=app.querySelector('#module-progress');moduleProgress.max=q.count;moduleProgress.value=position;
   app.querySelector('#passage').textContent = q.passage ?? '';
   app.querySelector('h2').textContent = q.prompt;
   const options = app.querySelector('#options');
+  const syncStatus=app.querySelector('#sync-status');
+  syncStatus.textContent=q.selected==null?'Choose an answer.':'Answer saved on the server.';
   q.options.forEach((option, index) => {
     const button = document.createElement('button');
     button.textContent = 'ABCD'[index] + '. ' + option;
@@ -360,15 +428,18 @@ async function question(position) {
       const state = buttons.map(button => button.disabled);
       buttons.forEach(button => { button.disabled = true; });
       error.textContent = '';
+      syncStatus.textContent='Saving answer to the server…';
       try {
         if (!permissionsActive || guard.paused) return;
-        await call('answer', { p_position: positionForRpc(position), p_selected: index });
+        const payload={p_position:positionForRpc(position),p_selected:index};
+        try{await call('answer',payload);}catch{await new Promise(resolve=>setTimeout(resolve,500));await call('answer',payload);}
         for (const sibling of options.children) sibling.setAttribute('aria-pressed', String(sibling === button));
-      } catch { fail(); }
+        syncStatus.textContent='Answer saved on the server.';
+      } catch { syncStatus.textContent='Answer not saved. Check the connection and select your answer again.';fail(); }
       finally {
         buttons.forEach((button, i) => { button.disabled = state[i]; });
         const advanceButton = app.querySelector('#advance');
-        if (advanceButton && options.isConnected) advanceButton.disabled = remaining(module, attempt.module_started_at) > 0;
+        if (advanceButton && options.isConnected) advanceButton.disabled = false;
       }
     };
     options.append(button);

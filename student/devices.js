@@ -1,5 +1,5 @@
 export const deviceBits = { Camera: 1, Mic: 2, Screen: 4 };
-export const deviceMessage = 'Camera, Mic, and Screen are required to start. Allow all 3 and try again.';
+export const deviceMessage = 'Enable all required devices or ask your Admin about an approved device exception.';
 
 export function missingDevices(streams) {
   return Object.entries(deviceBits).reduce((mask, [device, bit]) => {

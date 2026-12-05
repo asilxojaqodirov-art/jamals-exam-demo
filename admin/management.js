@@ -119,17 +119,35 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
 }
 
 export async function accommodations(parent,rpc,{element,action,rows}) {
-  const section=element('article',null,parent);
+  const section=element('article',null,parent);section.className='accommodation-panel';
   element('h3','Student accommodations',section);
   element('p','Extra time applies only to the selected student’s new attempts.',section);
   const people=(await rpc('user_directory')).filter(person=>person.kind==='Student');
   const entries=await rpc('accommodations');
-  const search=label(element,section,'Search student');search.type='search';
-  const list=picker(element,section,'Student',[['','Choose a student']]);
-  const minutes=label(element,section,'Extra minutes per section');Object.assign(minutes,{type:'number',min:1,max:60,value:5});
-  const reason=picker(element,section,'Reason',[['','Choose a reason'],...['Medical','Learning support','Other'].map(x=>[x,x])]);
-  const note=label(element,section,'Note','textarea');note.maxLength=400;
-  const destination=element('div',null,section);
+  const deviceEntries=await rpc('device_exemptions');
+  const studentFields=element('div',null,section);studentFields.className='accommodation-student-picker';
+  const search=label(element,studentFields,'Search student');search.type='search';
+  const list=picker(element,studentFields,'Student',[['','Choose a student']]);
+  const timeCard=element('div',null,section);timeCard.className='accommodation-form-card';
+  element('h4','Extra time',timeCard);
+  element('p','Applies to this student’s future exam attempts.',timeCard);
+  const timeFields=element('div',null,timeCard);timeFields.className='form-grid';
+  const minutes=label(element,timeFields,'Extra minutes per section');Object.assign(minutes,{type:'number',min:1,max:60,value:5});
+  const reason=picker(element,timeFields,'Reason',[['','Choose a reason'],...['Medical','Learning support','Other'].map(x=>[x,x])]);
+  const note=label(element,timeFields,'Note','textarea');note.maxLength=400;
+  const deviceCard=element('div',null,section);deviceCard.className='accommodation-form-card';
+  element('h4','Device exceptions',deviceCard);
+  element('p','Approve only the camera or microphone exception that applies.',deviceCard);
+  const checks=element('div',null,deviceCard);checks.className='device-checks';
+  const noCamera=element('input');noCamera.type='checkbox';
+  const noMic=element('input');noMic.type='checkbox';
+  const cameraLabel=element('label',null,checks);cameraLabel.className='device-check';cameraLabel.append(noCamera,document.createTextNode('Allow exam without a camera'));
+  const micLabel=element('label',null,checks);micLabel.className='device-check';micLabel.append(noMic,document.createTextNode('Allow exam without a microphone'));
+  const deviceFields=element('div',null,deviceCard);deviceFields.className='form-grid';
+  const deviceReason=picker(element,deviceFields,'Reason',[['','Choose a reason'],...['Medical','Learning support','Other'].map(x=>[x,x])]);
+  const deviceNote=label(element,deviceFields,'Note','textarea');deviceNote.maxLength=400;
+  const destination=element('div',null,section);destination.className='accommodation-records';
+  element('h4','Saved accommodations',destination);
   function refreshPeople(selected=''){
     list.replaceChildren(element('option','Choose a student'));
     list.options[0].value='';
@@ -143,29 +161,41 @@ export async function accommodations(parent,rpc,{element,action,rows}) {
     refreshPeople(id);
     const prior=entries.find(r=>r.id===id);
     minutes.value=prior?.extra_minutes??5;reason.value=prior?.reason??'';note.value=prior?.note??'';
+    const device=deviceEntries.find(r=>r.id===id);
+    noCamera.checked=!!device?.camera_exempt;noMic.checked=!!device?.mic_exempt;
+    deviceReason.value=device?.reason??'';deviceNote.value=device?.note??'';
   }
   search.oninput=()=>refreshPeople(list.value);
   list.onchange=()=>load(list.value);
   refreshPeople();
-  action('Save accommodation',section,async()=>{
+  action('Save accommodation',timeCard,async()=>{
     if(!list.value||!minutes.checkValidity()||!reason.value||!note.value.trim())throw Error('Complete accommodation');
     await rpc('accommodations',{p_student:list.value,p_minutes:minutes.valueAsNumber,p_reason:reason.value,p_note:note.value});
     await refresh();
   });
+  action('Save device exception',deviceCard,async()=>{
+    if(!list.value||((noCamera.checked||noMic.checked)&&(!deviceReason.value||!deviceNote.value.trim())))throw Error('Provide a reason and note for approved device exceptions');
+    await rpc('device_exemptions',{p_student:list.value,p_camera:noCamera.checked,p_mic:noMic.checked,p_reason:deviceReason.value||null,p_note:deviceNote.value||null});
+    await refresh();
+  });
   function render(){
     destination.replaceChildren();
-    rows(destination,['Student','Group','Extra minutes','Reason','Added by','Date','Actions'],entries.map(item=>{
+    const displayed=[...new Map([...entries,...deviceEntries].map(item=>[item.id,item])).values()];
+    rows(destination,['Student','Group','Extra minutes','Device exceptions','Reason','Added by','Date','Actions'],displayed.map(item=>{
+      const device=deviceEntries.find(r=>r.id===item.id);
       const buttons=element('div');
       action('Edit',buttons,()=>load(item.id));
       action('Remove',buttons,async()=>{
         await rpc('accommodations',{p_student:item.id,p_minutes:0});
         await refresh();
       });
-      return [item.student_name,item.group_name,item.extra_minutes,item.reason,item.updated_by,
-        item.updated_at&&new Date(item.updated_at).toLocaleDateString('en-GB',{timeZone:'Asia/Tashkent'}),buttons];
+      return [item.student_name,item.group_name,item.extra_minutes,
+        [device?.camera_exempt?'No camera':'',device?.mic_exempt?'No microphone':''].filter(Boolean).join(', ')||'—',
+        item.reason??device?.reason,item.updated_by??device?.updated_by,
+        (item.updated_at??device?.updated_at)&&new Date(item.updated_at??device?.updated_at).toLocaleDateString('en-GB',{timeZone:'Asia/Tashkent'}),buttons];
     }));
   }
-  async function refresh(){entries.splice(0,entries.length,...await rpc('accommodations'));render();}
+  async function refresh(){entries.splice(0,entries.length,...await rpc('accommodations'));deviceEntries.splice(0,deviceEntries.length,...await rpc('device_exemptions'));render();}
   render();
 }
 

@@ -1,18 +1,38 @@
 import { schedules } from './schedules.js';
 import { examManager, accommodations, teachersDirectory } from './management.js';
 import { users } from './users.js';
+import { dataManagement } from './data-management.js';
 import { ranking } from './ranking.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
 
 const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','Rankings','Teachers',
-  'Students/Bans','Users','Question Bank','Snapshots','Logs','Settings'];
+  'Students/Bans','Accommodations','Users','Data Management','Question Bank','Snapshots','Logs','Settings'];
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
-const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required';
-let session, role, panel, interval, renderId = 0;
+const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required,camera_exempt,mic_exempt';
+let session, role, panel, interval, renderId = 0, refreshPromise, requestBadgeTimer;
+const SESSION_KEY='jamals_staff_refresh_session_v1';
+function storeSession(value){
+  session={...value,expires_at:Number(value.expires_at)||Math.floor(Date.now()/1000+(Number(value.expires_in)||3600))};
+  if(value.refresh_token)sessionStorage.setItem(SESSION_KEY,JSON.stringify({refresh_token:value.refresh_token}));
+}
+function clearSession(){session=undefined;sessionStorage.removeItem(SESSION_KEY);}
+async function refreshStaffSession(){
+  if(refreshPromise)return refreshPromise;
+  if(!session?.refresh_token)throw new Error('Staff session expired');
+  refreshPromise=(async()=>{
+    const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}});
+    storeSession(next);return session;
+  })().finally(()=>{refreshPromise=undefined;});
+  return refreshPromise;
+}
+async function ensureFreshSession(){
+  if(!session?.access_token)throw new Error('Staff sign in required');
+  if(session.expires_at*1000-Date.now()<120000)await refreshStaffSession();
+}
 let catalog, selectedGroup, monitorWall, allLiveGroups = true, allTeacherResults = true;
 let renderSequence=0, committedId=0, resumePolling;
 let loadController, tabTimer, schedulesExam='', schedulesGroup='';
@@ -39,6 +59,7 @@ function action(label, parent, run) {
 }
 const authorized = () => ({ bearer: session.access_token });
 const table = async (name,query,options={}) => {
+  await ensureFreshSession();
   const start=performance.now();
   try {return await request('/rest/v1/jamals_'+name+'?'+query,{...authorized(),...options});}
   finally {
@@ -47,6 +68,7 @@ const table = async (name,query,options={}) => {
   }
 };
 const staffRpc = async (name, params, options={}) => {
+  await ensureFreshSession();
   const started=performance.now();
   try {return await rpc(name,params,{...authorized(),...options});}
   finally {
@@ -55,8 +77,24 @@ const staffRpc = async (name, params, options={}) => {
   }
 };
 
+async function restoreSession(){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
+    if(!saved?.refresh_token)return false;
+    session={refresh_token:saved.refresh_token};
+    await refreshStaffSession();
+    role=await staffRpc('role');
+    if(!roles.includes(role))throw new Error('Role not allowed');
+    shell();
+    return true;
+  }catch{
+    clearSession();
+    return false;
+  }
+}
 function login() {
   document.body.classList.remove('staff');
+  document.body.classList.add('staff-login');
   monitorWall?.stop();
   clearTimeout(tabTimer);loadController?.abort();
   renderId=++renderSequence;
@@ -69,14 +107,14 @@ function login() {
     button.disabled = true;
     alert.textContent = '';
     try {
-      session = await request('/auth/v1/token?grant_type=password', {
+      storeSession(await request('/auth/v1/token?grant_type=password', {
         method:'POST', body:Object.fromEntries(new FormData(form)),
-      });
+      }));
       role = await staffRpc('role');
       if (!roles.includes(role)) throw new Error('Role not allowed');
       shell();
     } catch {
-      session = undefined;
+      clearSession();
       alert.textContent = message;
     } finally { button.disabled = false; }
   };
@@ -84,13 +122,15 @@ function login() {
 function shell() {
   app.replaceChildren();
   const header = element('div', null, app);
+  document.body.classList.remove('staff-login');
   document.body.classList.add('staff');
   header.className = 'row staff-header';
   element('h1','Staff portal', header);
   element('span',role,header);
   action('Sign out', header, async () => {
     const options = authorized();
-    session = undefined;
+    clearSession();
+    clearInterval(requestBadgeTimer);requestBadgeTimer=undefined;
     login();
     await request('/auth/v1/logout', { method:'POST', ...options });
   });
@@ -117,18 +157,38 @@ function shell() {
     if (event.key === 'Escape' && app.classList.contains('menu-open')) openMenu(false,true);
   };
   navigation.setAttribute('aria-label','Staff sections');
-  for (const tab of tabs) {
-    const button = element('button',tab,navigation);
+  const brand=element('div',null,navigation);brand.className='nav-brand';
+  element('span','J',brand).className='brand-mark';
+  const brandCopy=element('div',null,brand);brandCopy.className='brand-copy';
+  element('strong','JAMALS',brandCopy);element('span','EXAM CONSOLE',brandCopy);
+  const sections=[
+    {label:'WORKSPACE',tabs:['Dashboard']},
+    {label:'EXAM OPERATIONS',tabs:['Start Exam','Schedules','Live Monitoring']},
+    {label:'INSIGHTS',tabs:['Results','Rankings','Logs']},
+    {label:'PEOPLE',tabs:['Students/Bans','Teachers','Accommodations','Users','Data Management']},
+    {label:'LIBRARY & SETUP',tabs:['Question Bank','Snapshots','Settings']},
+  ];
+  const glyphs={'Dashboard':'⌂','Start Exam':'▶','Schedules':'▦','Live Monitoring':'◉','Results':'↗','Rankings':'♛',
+    'Logs':'≋','Students/Bans':'♙','Teachers':'♧','Accommodations':'♡','Users':'♧','Data Management':'⌘',
+    'Question Bank':'▤','Snapshots':'▧','Settings':'⚙'};
+  for (const section of sections) {
+    const group=element('div',null,navigation);group.className='nav-section';
+    element('span',section.label,group).className='nav-label';
+    for(const tab of section.tabs){
+    const button = element('button',null,group);
+    button.dataset.tab=tab;
+    const icon=element('span',glyphs[tab],button);icon.className='nav-icon';icon.setAttribute('aria-hidden','true');
+    element('span',tab,button).className='nav-title';
     button.onclick = () => {
       openMenu(false,app.classList.contains('menu-open'));
       clearTimeout(tabTimer);
       loadController?.abort();
       renderId=++renderSequence;
-      for(const item of navigation.children) item.removeAttribute('aria-busy');
+      for(const item of navigation.querySelectorAll('[data-tab]')) item.removeAttribute('aria-busy');
       button.setAttribute('aria-busy','true');
       tabTimer=setTimeout(()=>show(tab),150);
     };
-    button.dataset.tab = tab;
+    }
   }
   panel = element('section', null, app);
   selectedGroup = '';
@@ -280,7 +340,12 @@ async function attemptDetails(attempt, exam, parent) {
 
 function groupProgress(parent, groups, rankings) {
   parent.replaceChildren();
-  if (!groups.length) element('p','No code batches found.',parent);
+  if (!groups.length) {
+    const empty=element('div',null,parent);empty.className='empty-state compact';
+    element('span',rankings?'✦':'◷',empty).className='empty-mark';
+    element('h3',rankings?'No rankings yet':'No exam activity yet',empty);
+    element('p',rankings?'Rankings will appear when student attempts are submitted.':'Results will appear when students complete an exam.',empty);
+  }
   for (const group of groups) {
     const card = element('article',null,parent);
     element('h3',group.group_name+(group.staging_test?' · [TEST]':''),card);
@@ -330,7 +395,35 @@ async function settings(body,staffRpc=globalRpc,table=globalTable) {
   } else {
     element('p','No scheduled exams.',lifecycle);
   }
+}
+
+async function showDeviceAccommodations(body,staffRpc){
+  if(role!=='Admin'){element('p','Device exceptions and requests are managed by administrators.',body);return;}
   await accommodations(body,staffRpc,{element,action,rows});
+  const section=element('article',null,body);
+  element('h3','Student requests',section);
+  element('p','Requests are checked automatically; approving applies to the current attempt and future attempts.',section);
+  const list=element('div',null,section);list.setAttribute('aria-live','polite');
+  const tabButton=app.querySelector('[data-tab="Accommodations"]');
+  const refresh=async()=>{
+    const requests=await staffRpc('device_exception_requests',{p_action:'list'});
+    const pending=Array.isArray(requests)?requests:[];
+    tabButton.textContent='Accommodations'+(pending.length?' · '+pending.length:'');
+    list.replaceChildren();
+    if(!pending.length){element('p','No pending device requests.',list);return;}
+    for(const item of pending){
+      const card=element('article',null,list);
+      element('strong',item.student_name+' · '+item.group_name,card);
+      element('p','Requested: '+[item.camera?'No camera':'',item.mic?'No microphone':''].filter(Boolean).join(' and '),card);
+      element('p','Student reason: '+item.student_reason+' — '+item.student_note,card);
+      element('p',new Date(item.created_at).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'}),card);
+      const row=element('div',null,card);row.className='row';
+      action('Approve request',row,async()=>{await staffRpc('device_exception_requests',{p_action:'approve',p_request:item.id,p_note:item.student_note});await refresh();});
+      action('Deny request',row,async()=>{await staffRpc('device_exception_requests',{p_action:'deny',p_request:item.id});await refresh();});
+    }
+  };
+  await refresh();
+  interval=setInterval(()=>refresh().catch(()=>{}),15000);
 }
 
 async function showSnapshots(body,table=globalTable) {
@@ -364,7 +457,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
   let roster=initial;
   const ready=new Map();
   const issued=new Set();
-  const setup=element('article',null,body);
+  const setup=element('article',null,body);setup.className='attendance-setup';
   element('h3','Attendance',setup);
   element('p',group.name+' · '+group.track,setup);
   const examField=element('select',null,element('label','Exam ',setup));
@@ -420,6 +513,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
     setTimeout(render,0);
   });
+  if(issue)issue.className='assign-codes';
   function render(){
     if(view!==renderId) return;
     const ids=checked();
@@ -475,7 +569,21 @@ function openSchedules(exam='',group='') {
   schedulesExam=exam;schedulesGroup=group;
   return show('Schedules');
 }
+function startRequestNotifications(){
+  if(role!=='Admin'||requestBadgeTimer)return;
+  const update=async()=>{
+    try{
+      const requests=await globalRpc('device_exception_requests',{p_action:'list'});
+      const tab=app.querySelector('[data-tab="Accommodations"]');
+      const title=tab?.querySelector('.nav-title');
+      if(title)title.textContent='Accommodations'+(requests?.length?' · '+requests.length:'');
+    }catch{/* transient network/auth errors are retried next poll */}
+  };
+  update();requestBadgeTimer=setInterval(update,15000);
+}
+
 async function show(tab) {
+  startRequestNotifications();
   clearTimeout(tabTimer);
   loadController?.abort();
   alert.textContent='';
@@ -526,7 +634,13 @@ async function show(tab) {
   loading.setAttribute('role','status');
   try {
     if (!group && scopedTabs.has(tab) && tab!=='Dashboard') {
-      content.textContent = 'Choose a test group first.';
+      content.replaceChildren();
+      if(tab==='Results'||tab==='Rankings'){
+        const empty=element('div',null,content);empty.className='empty-state';
+        element('span',tab==='Rankings'?'✦':'◷',empty).className='empty-mark';
+        element('h3',tab==='Rankings'?'No rankings yet':'No results yet',empty);
+        element('p','This view is ready. Results will appear here once groups and student attempts are available.',empty);
+      } else element('p',tab==='Start Exam'?'No groups are set up yet. Add a group and enroll students to prepare an exam.':'No groups are available yet.',content);
       return;
     }
     if (tab === 'Live Monitoring') {
@@ -539,7 +653,7 @@ async function show(tab) {
       const grid = element('div');
       grid.className = 'cctv-grid';
       const observer = isLive ? (await import('./live.js')).wall(
-        attemptId=>request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}}),
+        async attemptId=>{await ensureFreshSession();return request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}});},
         widgets
       ) : undefined;
       nextWall=observer;
@@ -553,6 +667,7 @@ async function show(tab) {
           card.scrollIntoView({block:'nearest'});
           setTimeout(()=>card.classList.remove('switching'),300);
         }
+        for (const item of grid.querySelectorAll('.camera-focus')) item.textContent=item.closest('.camera-card').classList.contains('focused')?'Unfocus':'Focus';
       }
       const refresh = async () => {
         const active = await table('attempts','select='+attemptFields+'&exam_id=in.('+examIds+
@@ -603,15 +718,35 @@ async function show(tab) {
             const status=element('p',null,card);
             const frame=element('div',null,card);
             frame.className='camera-frame';
-            const images=element('div',null,frame);
-            images.className='camera-images';
+            frame.dataset.layout='split';
+            const focusButton=element('button','Focus',card);
+            focusButton.type='button';focusButton.className='camera-focus';
+            focusButton.onclick=()=>select(card);
+            const viewControls=element('div',null,card);
+            viewControls.className='camera-view-controls';
+            if(isLive){
+              let switchTo='screen';
+              const switchButton=element('button','Switch to screen',viewControls);
+              switchButton.type='button';
+              switchButton.onclick=()=>{frame.dataset.layout=switchTo;switchButton.textContent='Switch to '+(switchTo==='screen'?'camera':'screen');switchTo=switchTo==='screen'?'camera':'screen';};
+              for(const [layout,label] of [['split','Split'],['camera','Camera'],['screen','Screen']]){
+                const button=element('button',label,viewControls);
+                button.type='button';button.setAttribute('aria-pressed',String(layout==='split'));
+                button.onclick=()=>{
+                  frame.dataset.layout=layout;
+                  for(const peer of viewControls.children)peer.setAttribute('aria-pressed',String(peer===button));
+                };
+              }
+            }
             const camera=element('video',null,frame);
             const screen=element('video',null,frame);
             for (const video of [camera,screen]) {
               Object.assign(video,{autoplay:true,playsInline:true,muted:true,hidden:true});
             }
             screen.className='camera-pip';
-            const live=element('p','Snapshot fallback',card);
+            const images=element('div',null,card);
+            images.className='camera-images';
+            const live=element('p','Live video',card);
             const time=element('time',null,card);
             widget={card,mapButton,status,images,camera,screen,live,time};
             widgets.set(attempt.id,widget);
@@ -637,12 +772,13 @@ async function show(tab) {
           const category=accommodationReasons[attempt.id];
           const old=(time,seconds)=>!time||Date.now()-Date.parse(time)>seconds*1000;
           widget.status.textContent=[state,...reasons,item?.selfie_flag,
+            attempt.camera_exempt?'CAMERA EXEMPT · NO SELFIE/FACE CHECK':null,
+            attempt.mic_exempt?'MIC EXEMPT · NO AUDIO':null,
             attempt.extra_minutes?('Accommodation +'+attempt.extra_minutes+' min'+(category?' · '+category:'')):null,
-            online(attempt)&&(old(item?.selfie_at,45)||old(item?.screen_at,20))?'Snapshot missing':null].filter(Boolean).join(' · ');
+            online(attempt)&&old(item?.selfie_at,330)?'Attendance selfie overdue':null].filter(Boolean).join(' · ');
           if (widget.evidenceAt!==item?.updated_at) {
             widget.images.replaceChildren();
-            evidenceImage(item?.selfie_data,'Last camera snapshot',widget.images);
-            evidenceImage(item?.snapshot_data,'Last screen snapshot',widget.images);
+            evidenceImage(item?.selfie_data,'Attendance selfie',widget.images);
             widget.time.textContent=item?.updated_at
               ? 'Snapshot '+new Date(item.updated_at).toLocaleTimeString('en-GB',{timeZone:'Asia/Tashkent'}) : '';
             widget.evidenceAt=item?.updated_at;
@@ -792,9 +928,14 @@ async function show(tab) {
         }
         return [s.student_name,s.group_name,s.level,s.teacher_name,s.banned ? 'BANNED · '+s.ban_reason : 'Active',control];
       }));
+    } else if (tab === 'Accommodations') {
+      await showDeviceAccommodations(body,staffRpc);
     } else if (tab === 'Users') {
       if (role === 'Admin') await users(body,catalog.groups,staffRpc,{element,action,rows});
       else element('p','Users is available to administrators.',body);
+    } else if (tab === 'Data Management') {
+      if(role==='Admin') await dataManagement(body,staffRpc,{element,action,rows});
+      else element('p','Data Management is available to administrators.',body);
     } else if (tab === 'Question Bank') {
       if (role === 'Admin') await examManager(body,staffRpc,{element,action,rows},{questions:true});
       else element('p','The question bank is available to administrators.',body);
@@ -848,4 +989,4 @@ async function show(tab) {
     } else nextWall?.stop();
   }
 }
-login();
+restoreSession().then(restored=>{if(!restored)login();});
