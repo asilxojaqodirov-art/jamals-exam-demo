@@ -46,6 +46,8 @@ test('student deployment assets contain no staff paths, grading keys or privileg
     const jwt = source.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/);
     if (jwt) assert.equal(JSON.parse(Buffer.from(jwt[0].split('.')[1],'base64url')).role,'anon');
   }
+  const evidence=await readFile(new URL('../staging/functions/jamals-evidence/index.ts',import.meta.url),'utf8');
+  assert.match(evidence,/jamals-exam-student-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
 });
 
 test('camera, mic, and screen must all be active before start', () => {
