@@ -2,7 +2,6 @@ import { schedules } from './schedules.js';
 import { examManager, accommodations, teachersDirectory } from './management.js';
 import { users } from './users.js';
 import { ranking } from './ranking.js';
-import { wall } from './live.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
@@ -62,7 +61,7 @@ function login() {
   clearTimeout(tabTimer);loadController?.abort();
   renderId=++renderSequence;
   clearInterval(interval);
-  app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Sign in</button></form>';
+  app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" value="admin@jamals-staging.uz" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Login</button></form>';
   app.querySelector('form').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -538,7 +537,7 @@ async function show(tab) {
       map.setAttribute('aria-label','Camera map');
       const grid = element('div');
       grid.className = 'cctv-grid';
-      const observer = isLive ? wall(
+      const observer = isLive ? (await import('./live.js')).wall(
         attemptId=>request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}}),
         widgets
       ) : undefined;
