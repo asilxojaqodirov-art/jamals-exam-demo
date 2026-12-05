@@ -7,7 +7,9 @@ import { canStart, missingDevices, acquireDevice } from '../student/devices.js';
 
 test('codes and positions match the student form and staging index', () => {
   assert(codePattern.test('ABJNPZ29'));
-  for (const code of ['ABJNPZ20','ABINPZ29','ABJNOZ29','ABJNPZ2','ABJNPZ222']) assert(!codePattern.test(code));
+  assert(codePattern.test('39868561'));
+  assert(codePattern.test('00010010'));
+  for (const code of ['ABJNPZ20','ABINPZ29','ABJNOZ29','ABJNPZ2','ABJNPZ222','1234567A']) assert(!codePattern.test(code));
   assert.equal(positionForRpc(1),0);
   assert.equal(positionForRpc(40),39);
   assert.throws(() => positionForRpc(41));

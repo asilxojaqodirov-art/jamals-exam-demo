@@ -1,4 +1,4 @@
-export const codePattern = /^[A-HJ-NP-Z2-9]{8}$/;
+export const codePattern = /^(?:[0-9]{8}|[A-HJ-NP-Z2-9]{8})$/;
 const minutes = { eng1: 32, eng2: 32, break: 10, math1: 35 };
 
 export function remaining(module, started, now = Date.now()) {
