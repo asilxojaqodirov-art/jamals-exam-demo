@@ -1,0 +1,34 @@
+begin;
+select set_config('request.jwt.claim.sub',(select user_id::text from public.jamals_staff where role='Admin' and not banned limit 1),true);
+do $$
+declare bank uuid; grp uuid; run uuid; code text; token text; aid uuid; event_id uuid:=gen_random_uuid(); payload jsonb; allowed boolean;
+begin
+ select e.id into strict bank from public.jamals_exam_catalog c join public.jamals_exams e on e.id=c.exam_id where e.title='Foundation Midterm' and c.removed_at is null;
+ insert into public.jamals_groups(name,staging_fixture) values('[TEST] Guard transactional QA',true) returning id into grp;
+ run:=(public.jamals_schedules('save',bank,grp,(now() at time zone 'Asia/Tashkent')::date,'09:00')#>>'{}')::uuid;
+ code:=public.jamals_issue_named_codes(run,array['[TEST] Guard QA'])->0->>'code';
+ payload:=public.jamals_claim(code);token:=payload->>'token';
+ if token is null then raise exception 'Claim failed'; end if;
+ select id into strict aid from public.jamals_attempts where token_hash=extensions.digest(token,'sha256');
+ perform public.jamals_foundation_devices(token,'ready',0);
+ perform public.jamals_guard(token,'warning','FACE_CHECK_MISSING',event_id);
+ perform public.jamals_guard(token,'warning','FACE_CHECK_MISSING',event_id);
+ if (select guard_warnings from public.jamals_attempts where id=aid)<>1 then raise exception 'Duplicate counted'; end if;
+ perform public.jamals_guard(token,'pause','FACE_CHECK_MISSING',event_id);
+ if public.jamals_foundation_ready(aid) then raise exception 'Paused gate open'; end if;
+ perform public.jamals_guard(token,'warning','FACE_CHECK_MISSING',gen_random_uuid());
+ perform public.jamals_guard(token,'warning','FACE_CHECK_MISSING',gen_random_uuid());
+ if not (select guard_proctor_required from public.jamals_attempts where id=aid) then raise exception 'Three warnings not locked'; end if;
+ if (select warnings<>0 or result is not null from public.jamals_attempts where id=aid) then raise exception 'Detection affected grading'; end if;
+ perform public.jamals_guard_release(aid,'Reviewed live camera');
+ update public.jamals_attempts set guard_paused_at=now()-interval '6 seconds' where id=aid;
+ perform public.jamals_guard(token,'face_ok');
+ payload:=public.jamals_guard(token,'resume');
+ if (payload->>'paused')::boolean then raise exception 'Resume failed'; end if;
+ perform public.jamals_guard(token,'warning','TAB_SWITCH',gen_random_uuid());
+ if public.jamals_foundation_ready(aid) then raise exception 'Tab switch not paused'; end if;
+ payload:=public.jamals_abort(token,'process_interrupted');
+ if payload->>'status'<>'abandoned' or payload->>'result'<>'FAIL' then raise exception 'Restart abort failed'; end if;
+end $$;
+select 'PASS: real staging claim; warning idempotency; server pause; three same-reason warnings need proctor; no face-based grading; face resume; tab-switch pause; unclean-exit abort. All rolled back.' as verification;
+rollback;

@@ -1,8 +1,6 @@
 import { FaceDetector, FilesetResolver } from './vision.mjs';
 
-export const faceWarning=(count,elapsed)=>count===0
-  ? {reason:'FACE_CHECK_MISSING',warn:elapsed>=5000,pause:elapsed>=15000}
-  : count>1?{reason:'MULTIPLE_FACES',warn:true,pause:elapsed>=10000}:null;
+import { faceWarning } from './guard-policy.js';
 const messages={FACE_CHECK_MISSING:'Face not detected - show your face',MULTIPLE_FACES:'Multiple faces detected',
  FACE_CHECK_UNAVAILABLE:'Face check unavailable - ask your proctor',TAB_SWITCH:'You switched tabs',
  ALT_F4:'You cannot quit exam with Alt+F4 - use Finish or ask proctor',QUIT_ATTEMPT:'Closing abandons this exam',
@@ -21,7 +19,7 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
  async function event(reason,pause=false,id=crypto.randomUUID()){
   if(!active())return;
   display(reason);beep();if(pause)hold(reason);
-  try{state=await report('warning',reason,id);if(state.paused)hold(state.reason);return state;}
+  try{state=await report('warning',reason,id);if(pause&&!state.paused)state=await report('pause',reason,id);if(state.paused)hold(state.reason);return state;}
   catch{hold(reason);overlay.querySelector('small').textContent='Connection interrupted. Ask your proctor.';}
  }
  async function init(){
@@ -29,13 +27,14 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
    const files=await FilesetResolver.forVisionTasks('./vision-wasm');
    detector=await FaceDetector.createFromOptions(files,{baseOptions:{modelAssetPath:'./models/face_detector.tflite',delegate:'CPU'},runningMode:'VIDEO',minDetectionConfidence:.65});
   })();
-  await initializing;
+  try{await initializing;}catch(error){initializing=undefined;throw error;}
  }
  async function count(){await init();const frame=video();if(!frame||frame.readyState<2)throw Error('Camera not ready');return detector.detectForVideo(frame,performance.now()).detections.length;}
  async function scan(){
   if(busy||stopped||!active())return;busy=true;
   try{
    const faces=await count(),now=performance.now();
+   if(stopped||!active())return;
    if(faces===1){healthyAt=now;multipleAt=undefined;episode=undefined;await report('face_ok');if(!paused)display('');return;}
    await report('face_bad');
    if(faces>1)multipleAt??=now;else multipleAt=undefined;
@@ -43,7 +42,7 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
    if(check.warn&&episode?.reason!==check.reason){episode={reason:check.reason,id:crypto.randomUUID()};await event(check.reason,false,episode.id);}
    if(check.pause&&!paused){hold(check.reason);state=await report('pause',check.reason,episode?.id??crypto.randomUUID());hold(check.reason);}
   }catch{
-   if(!paused){await event('FACE_CHECK_UNAVAILABLE',true);}
+   if(!paused&&!stopped&&active()){await event('FACE_CHECK_UNAVAILABLE',true);}
   }finally{busy=false;}
  }
  overlay.querySelector('button').onclick=async()=>{

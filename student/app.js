@@ -41,12 +41,12 @@ const guard=examGuard({active:()=>permissionsActive&&stage!=='complete',sessionA
  report:(action,reason=null,event=null)=>call('guard',{p_action:action,p_reason:reason,p_event:event}),
  abort:(reason,keepalive)=>abortAttempt(reason,keepalive),resumed:async state=>{attempt.module_started_at=state.module_started_at;await question(currentPosition);}});
 const native=nativeShell({event:reason=>guard.event(reason),abort:abortAttempt});
-let aborting;
+let aborting, abortToken;
 async function abortAttempt(reason,keepalive=false,token=attempt?.token){
  if(!token||stage==='complete')return;
- if(!aborting)aborting=rpc('abort',{p_token:token,p_reason:reason},{keepalive}).then(result=>{
+ if(!aborting||abortToken!==token){abortToken=token;aborting=rpc('abort',{p_token:token,p_reason:reason},{keepalive}).then(result=>{
    if(token===attempt?.token){renderResult(result);}return result;
- }).catch(error=>{aborting=undefined;throw error;});
+ }).catch(error=>{aborting=undefined;throw error;});}
  return aborting;
 }
 const moduleLabel = module => ({ eng1: 'Reading', eng2: 'Writing', math1: 'Math', break: 'Break' })[module];
@@ -64,6 +64,7 @@ function login() {
       if (!session.ok || !session.foundation) throw new Error('Claim failed');
       attempt = session;
       await native.prepare(attempt.token);
+      leaveExam.hidden=false;
       heartbeat = setInterval(() => { call('heartbeat').catch(fail); }, 5000);
       welcome();
     } catch {
@@ -176,7 +177,7 @@ function showLeaderboard(parent, group) {
 }
 function renderResult(result) {
   stage = 'complete';
-  guard.stop();native.clear().catch(()=>{});
+  guard.stop();leaveExam.hidden=true;native.clear().catch(()=>{});
   clearTimeout(micGrace);
   micGrace = undefined;
   permissionsActive = false;
@@ -272,12 +273,12 @@ function cameraCheck(resume) {
         await monitorDevices();
         return;
       }
+      await native.lock();
       permissionsActive = true;
       liveMedia?.stop();
       liveMedia = publisher(() => edge('livekit-token'),streams,()=>permissionsActive);
       evidenceTimers();
       guard.start();
-      await native.lock();
       handleDevices = monitorDevices;
       await question(position);
       await monitorDevices();
@@ -396,11 +397,20 @@ async function advance() {
   board = undefined;
   await question(1);
 }
+const leaveExam=document.createElement('button');leaveExam.id='leave-exam';leaveExam.textContent='Leave exam';leaveExam.hidden=true;document.body.append(leaveExam);
+leaveExam.onclick=async()=>{
+ if(!confirm('Leave this exam? Your attempt will be abandoned and recorded as FAIL.'))return;
+ if(!confirm('Confirm again: abandon the exam now?'))return;
+ leaveExam.disabled=true;
+ try{await abortAttempt('confirmed_quit');await native.clear();}
+ catch{error.textContent='Could not record your exit. Restore the connection and try again.';}
+ finally{leaveExam.disabled=false;}
+};
 let savedResult;
 try { savedResult = JSON.parse(sessionStorage.getItem(savedResultKey)); } catch {}
 if (savedResult?.token && savedResult.result?.result) {
   attempt = {token:savedResult.token};
   renderResult(savedResult.result);
 } else {
-  native.recover().then(login).catch(()=>{page('Interrupted exam','<p>An unfinished Windows session must be recorded before starting again. Restore your internet connection and restart the app.</p>');});
+  native.recover().then(result=>{login();if(result?.status==='abandoned')error.textContent='The previous session ended unexpectedly and was recorded as ABANDONED / FAIL. Ask your proctor for help.';}).catch(()=>{page('Interrupted exam','<p>An unfinished Windows session must be recorded before starting again. Restore your internet connection and restart the app.</p>');});
 }

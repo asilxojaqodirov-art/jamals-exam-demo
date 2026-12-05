@@ -28,6 +28,8 @@ internal static class Program
   }return CallNextHookEx(hook,code,message,data);
  }
  [STAThread]private static void Main(){
+  using var single=new System.Threading.Mutex(true,@"Local\JamalsExamStaging",out bool first);
+  if(!first){MessageBox.Show("The exam app is already open.");return;}
   var app=new Application();var view=new WebView2();
   window=new Window{Title="JAMALS EXAM PORTAL",Width=1100,Height=800,Content=view};
   window.Closing+=(_,e)=>{if(!allowClose&&File.Exists(journal)){e.Cancel=true;Send(new{kind="quit"});}};
@@ -50,11 +52,11 @@ internal static class Program
       using var doc=JsonDocument.Parse(e.WebMessageAsJson);var data=doc.RootElement;
       id=data.GetProperty("id").GetString();string? command=data.GetProperty("command").GetString();object? value=null;
       switch(command){
-       case "guard_prepare":var token=data.GetProperty("token").GetString();if(string.IsNullOrEmpty(token)||token.Length>512)throw new Exception();File.WriteAllText(journal,token);break;
+       case "guard_prepare":var token=data.GetProperty("token").GetString();if(string.IsNullOrEmpty(token)||token.Length>512)throw new Exception();if(File.Exists(journal)&&File.ReadAllText(journal)!=token)throw new Exception();File.WriteAllText(journal,token);break;
        case "guard_recover":value=File.Exists(journal)?File.ReadAllText(journal):null;break;
-       case "guard_lock":window.Topmost=true;window.WindowStyle=WindowStyle.None;window.ResizeMode=ResizeMode.NoResize;window.WindowState=WindowState.Maximized;locked=true;break;
+       case "guard_lock":if(hook==IntPtr.Zero)throw new Exception();window.Topmost=true;window.WindowStyle=WindowStyle.None;window.ResizeMode=ResizeMode.NoResize;window.WindowState=WindowState.Maximized;locked=true;break;
        case "guard_clear":File.Delete(journal);locked=false;window.Topmost=false;window.WindowStyle=WindowStyle.SingleBorderWindow;window.ResizeMode=ResizeMode.CanResize;break;
-       case "guard_exit":allowClose=true;window.Close();break;
+       case "guard_exit":if(File.Exists(journal))throw new Exception();allowClose=true;window.Close();break;
        default:throw new Exception();
       }Send(new{reply=id,value});
      }catch{Send(new{reply=id,error="Native exam operation failed"});}

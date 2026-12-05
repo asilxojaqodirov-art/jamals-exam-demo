@@ -2,6 +2,7 @@
 use std::sync::{atomic::{AtomicBool, Ordering}, OnceLock};
 use tauri::{Emitter, Manager};
 static ACTIVE: AtomicBool=AtomicBool::new(false);
+static HOOK_READY: AtomicBool=AtomicBool::new(false);
 static EXIT: AtomicBool=AtomicBool::new(false);
 static WINDOW: OnceLock<tauri::WebviewWindow>=OnceLock::new();
 fn journal(app:&tauri::AppHandle)->Result<std::path::PathBuf,String>{
@@ -11,7 +12,9 @@ fn journal(app:&tauri::AppHandle)->Result<std::path::PathBuf,String>{
 #[tauri::command]
 fn guard_prepare(app:tauri::AppHandle,token:String)->Result<(),String>{
  if token.len()>512||token.is_empty(){return Err("Invalid session".into());}
- std::fs::write(journal(&app)?,token).map_err(|e|e.to_string())
+ let path=journal(&app)?;
+ if path.exists()&&std::fs::read_to_string(&path).unwrap_or_default()!=token{return Err("An unfinished session must be recovered first".into());}
+ std::fs::write(path,token).map_err(|e|e.to_string())
 }
 #[tauri::command]
 fn guard_recover(app:tauri::AppHandle)->Result<Option<String>,String>{
@@ -19,6 +22,7 @@ fn guard_recover(app:tauri::AppHandle)->Result<Option<String>,String>{
 }
 #[tauri::command]
 fn guard_lock(window:tauri::WebviewWindow)->Result<(),String>{
+ #[cfg(target_os="windows")]if !HOOK_READY.load(Ordering::SeqCst){return Err("Windows keyboard guard unavailable".into());}
  window.set_fullscreen(true).map_err(|e|e.to_string())?;
  window.set_always_on_top(true).map_err(|e|e.to_string())?;
  window.set_minimizable(false).map_err(|e|e.to_string())?;
@@ -31,7 +35,7 @@ fn guard_clear(app:tauri::AppHandle,window:tauri::WebviewWindow)->Result<(),Stri
  let _=window.set_always_on_top(false);let _=window.set_fullscreen(false);let _=window.set_minimizable(true);Ok(())
 }
 #[tauri::command]
-fn guard_exit(app:tauri::AppHandle){EXIT.store(true,Ordering::SeqCst);app.exit(0);}
+fn guard_exit(app:tauri::AppHandle)->Result<(),String>{if journal(&app)?.exists(){return Err("Record the exit first".into());}EXIT.store(true,Ordering::SeqCst);app.exit(0);Ok(())}
 fn warning(reason:&str){if let Some(w)=WINDOW.get(){let _=w.emit("exam-guard",serde_json::json!({"kind":"warning","reason":reason}));}}
 #[cfg(target_os="windows")]
 mod keyboard{
@@ -58,10 +62,19 @@ mod keyboard{
  pub fn start(){std::thread::spawn(||unsafe{
   let handle=SetWindowsHookExW(13,Some(hook),0,0);
   if handle==0{warning("LOCKDOWN_UNAVAILABLE");return;}
+  HOOK_READY.store(true,Ordering::SeqCst);
   let mut msg:Msg=std::mem::zeroed();while GetMessageW(&mut msg,0,0,0)>0{}
  });}
 }
+#[cfg(target_os="windows")]
+fn single_instance()->bool{
+ #[link(name="kernel32")]extern "system"{fn CreateMutexW(attributes:*const std::ffi::c_void,owner:i32,name:*const u16)->isize;fn GetLastError()->u32;}
+ let name:Vec<u16>="Local\\JamalsExamStaging".encode_utf16().chain(Some(0)).collect();
+ unsafe{let handle=CreateMutexW(std::ptr::null(),1,name.as_ptr());handle!=0&&GetLastError()!=183}
+}
 fn main(){
+ #[cfg(target_os="windows")]if !single_instance(){return;}
+
  tauri::Builder::default()
  .invoke_handler(tauri::generate_handler![guard_prepare,guard_lock,guard_recover,guard_clear,guard_exit])
  .setup(|app|{let window=app.get_webview_window("main").unwrap();let _=WINDOW.set(window);
