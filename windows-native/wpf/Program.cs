@@ -19,6 +19,7 @@ internal static class Program
  [DllImport("user32.dll")]private static extern IntPtr CallNextHookEx(IntPtr hook,int code,IntPtr message,IntPtr data);
  [DllImport("user32.dll")]private static extern bool UnhookWindowsHookEx(IntPtr hook);
  [DllImport("user32.dll")]private static extern short GetAsyncKeyState(int key);
+ [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]private static extern IntPtr GetModuleHandle(string? name);
  private static void Send(object message)=>window.Dispatcher.BeginInvoke(()=>core?.PostWebMessageAsJson(JsonSerializer.Serialize(message)));
  private static IntPtr Keyboard(int code,IntPtr message,IntPtr data){
   if(code>=0&&locked&&(message.ToInt64()==0x100||message.ToInt64()==0x104)){
@@ -61,7 +62,7 @@ internal static class Program
       }Send(new{reply=id,value});
      }catch{Send(new{reply=id,error="Native exam operation failed"});}
     };
-    hook=SetWindowsHookEx(13,callback,IntPtr.Zero,0);
+    hook=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);
     view.Source=new Uri($"https://{Host}/index.html");
    }catch{MessageBox.Show(window,"Unable to start the exam. Ask your proctor.",window.Title);allowClose=true;window.Close();}
   };

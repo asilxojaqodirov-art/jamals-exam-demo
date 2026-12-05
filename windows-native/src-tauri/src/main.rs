@@ -59,8 +59,9 @@ mod keyboard{
   }
   CallNextHookEx(0,code,w,l)
  }
+ #[link(name="kernel32")]extern "system"{fn GetModuleHandleW(name:*const u16)->isize;}
  pub fn start(){std::thread::spawn(||unsafe{
-  let handle=SetWindowsHookExW(13,Some(hook),0,0);
+  let handle=SetWindowsHookExW(13,Some(hook),GetModuleHandleW(std::ptr::null()),0);
   if handle==0{warning("LOCKDOWN_UNAVAILABLE");return;}
   HOOK_READY.store(true,Ordering::SeqCst);
   let mut msg:Msg=std::mem::zeroed();while GetMessageW(&mut msg,0,0,0)>0{}
