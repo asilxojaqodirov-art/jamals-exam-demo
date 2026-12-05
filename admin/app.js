@@ -374,7 +374,9 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
   const dateNote=element('p',null,setup);
   action('Open Schedules',setup,()=>openSchedules(examField.value,group.id));
   const selectedSchedule=()=>data.find(row=>row.bank_id===examField.value);
-  const executionId=()=>selectedSchedule()?.exam_id;
+  // The issuance RPC resolves (or creates) the group-specific execution from the
+  // selected bank and group; schedules are optional metadata, not prerequisites.
+  const executionId=()=>examField.value;
 
   const rosterNote=element('p',null,setup);
   const mayEnroll=role!=='Teacher' || group.teacher_id===session.user?.id;
@@ -410,7 +412,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
   const issue=role==='Admin' && action('Assign codes to Ready students',setup,async()=>{
     const exam=executionId();
     const students=[...checked()].filter(id=>!tested.has(id));
-    const codes=await staffRpc('issue_attendance',{p_exam:exam,p_students:students});
+    const codes=await staffRpc('issue_attendance',{p_exam:exam,p_group:group.id,p_students:students});
     issued.add(examField.value);
     assignment.replaceChildren();
     element('h3','Assigned codes',assignment);
@@ -449,8 +451,8 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     const schedule=selectedSchedule();
     dateNote.textContent=schedule?.scheduled_date
       ? 'Scheduled: '+schedule.scheduled_date+' '+(schedule.scheduled_time??'Time not set')+' · Asia/Tashkent'
-      : 'No date set - set in Schedules';
-    if(issue) issue.disabled=locked||!executionId()||schedule?.scheduled_date!==today||schedule?.status==='Finished'||!selected||selected>100;
+      : 'No date set - start anytime';
+    if(issue) issue.disabled=locked||!executionId()||!selected||selected>100;
   }
   async function readTested(){
     const id=examField.value;
