@@ -38,6 +38,7 @@ function page(title, html) {
   clearInterval(clock);
   clearInterval(requestPoll);
   error.textContent = '';
+  app.dataset.screen=title.toLowerCase().replaceAll(/[^a-z0-9]+/g,'-');
   app.innerHTML = '<h1></h1><div class="panel">' + html + '</div>';
   app.querySelector('h1').textContent = title;
 }
@@ -215,7 +216,9 @@ function renderResult(result) {
   try {
     sessionStorage.setItem(savedResultKey,JSON.stringify({ token:attempt.token,result }));
   } catch { /* The result is available in the current page. */ }
-  page('Result', '<h2></h2><dl></dl><p>Passing requires at least 60% in the Reading and Writing average and at least 60% in Math.</p><section id="leaderboard" aria-label="Group leaderboard"></section>');
+  page('Result', '<div class="result-summary"><h2></h2><p>Passing requires at least 60% in the Reading and Writing average and at least 60% in Math.</p></div><dl class="result-scores"></dl><section id="leaderboard" aria-label="Group leaderboard"></section>');
+  app.querySelector('.panel').classList.add('result-panel');
+  app.querySelector('.result-summary h2').classList.add('result-verdict');
   const leaderboard = app.querySelector('#leaderboard');
   showLeaderboard(leaderboard,null);
   let previous;
@@ -239,9 +242,10 @@ function renderResult(result) {
     const label = document.createElement('dt');
     label.textContent = key === 'english' ? 'Reading + Writing average' : key[0].toUpperCase()+key.slice(1);
     const value = document.createElement('dd');
+    const card=document.createElement('div');card.className='score-card';
     const size = 30;
     value.textContent = result[key] + '%' + (key === 'english' ? '' : ' · '+Math.round(result[key]*size/100)+'/'+size);
-    app.querySelector('dl').append(label,value);
+    card.append(label,value);app.querySelector('dl').append(card);
   }
 }
 function cameraCheck(resume) {
@@ -406,8 +410,10 @@ async function question(position) {
   }
   const q = await call('question', { p_position: positionForRpc(position) });
   if (!permissionsActive) return;
-  page(moduleLabel(module), '<p id="timer"></p><p id="position" class="muted"></p><p id="passage"></p><h2></h2><div class="stack" id="options"></div><p id="sync-status" role="status" class="muted"></p><div class="row"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
+  page(moduleLabel(module), '<div class="exam-topbar"><div class="exam-context"><small>JAMALS EXAM</small><strong></strong></div><div class="exam-clock"><small>TIME LEFT</small><p id="timer"></p></div><div class="exam-progress"><span id="position" class="muted"></span><progress id="module-progress"></progress></div></div><p id="passage"></p><h2></h2><div class="stack answer-options" id="options"></div><p id="sync-status" role="status" class="muted"></p><div class="row question-actions"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
+  app.querySelector('.exam-context strong').textContent=moduleLabel(module);
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
+  const moduleProgress=app.querySelector('#module-progress');moduleProgress.max=q.count;moduleProgress.value=position;
   app.querySelector('#passage').textContent = q.passage ?? '';
   app.querySelector('h2').textContent = q.prompt;
   const options = app.querySelector('#options');

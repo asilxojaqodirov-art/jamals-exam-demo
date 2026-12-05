@@ -124,8 +124,8 @@ test('device exceptions are explicitly Admin-approved and tracked through claim'
   assert.match(student,/EXEMPTED BY ADMIN/);
   assert.match(student,/if\(!attempt\.camera_exempt\)guard\.start\(\)/);
   assert.match(admin,/Save device exception/);
-  assert.match(admin,/Approve exam without camera/);
-  assert.match(admin,/Approve exam without microphone/);
+  assert.match(admin,/Allow exam without a camera/);
+  assert.match(admin,/Allow exam without a microphone/);
   assert.match(migration,/Admin required/);
   assert.match(migration,/camera_exempt/);
   assert.match(migration,/mic_exempt/);

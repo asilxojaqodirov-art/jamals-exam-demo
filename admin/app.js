@@ -94,6 +94,7 @@ async function restoreSession(){
 }
 function login() {
   document.body.classList.remove('staff');
+  document.body.classList.add('staff-login');
   monitorWall?.stop();
   clearTimeout(tabTimer);loadController?.abort();
   renderId=++renderSequence;
@@ -121,6 +122,7 @@ function login() {
 function shell() {
   app.replaceChildren();
   const header = element('div', null, app);
+  document.body.classList.remove('staff-login');
   document.body.classList.add('staff');
   header.className = 'row staff-header';
   element('h1','Staff portal', header);
@@ -338,7 +340,12 @@ async function attemptDetails(attempt, exam, parent) {
 
 function groupProgress(parent, groups, rankings) {
   parent.replaceChildren();
-  if (!groups.length) element('p','No code batches found.',parent);
+  if (!groups.length) {
+    const empty=element('div',null,parent);empty.className='empty-state compact';
+    element('span',rankings?'✦':'◷',empty).className='empty-mark';
+    element('h3',rankings?'No rankings yet':'No exam activity yet',empty);
+    element('p',rankings?'Rankings will appear when student attempts are submitted.':'Results will appear when students complete an exam.',empty);
+  }
   for (const group of groups) {
     const card = element('article',null,parent);
     element('h3',group.group_name+(group.staging_test?' · [TEST]':''),card);
@@ -450,7 +457,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
   let roster=initial;
   const ready=new Map();
   const issued=new Set();
-  const setup=element('article',null,body);
+  const setup=element('article',null,body);setup.className='attendance-setup';
   element('h3','Attendance',setup);
   element('p',group.name+' · '+group.track,setup);
   const examField=element('select',null,element('label','Exam ',setup));
@@ -506,6 +513,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
     setTimeout(render,0);
   });
+  if(issue)issue.className='assign-codes';
   function render(){
     if(view!==renderId) return;
     const ids=checked();
@@ -626,7 +634,13 @@ async function show(tab) {
   loading.setAttribute('role','status');
   try {
     if (!group && scopedTabs.has(tab) && tab!=='Dashboard') {
-      content.textContent = 'Choose a test group first.';
+      content.replaceChildren();
+      if(tab==='Results'||tab==='Rankings'){
+        const empty=element('div',null,content);empty.className='empty-state';
+        element('span',tab==='Rankings'?'✦':'◷',empty).className='empty-mark';
+        element('h3',tab==='Rankings'?'No rankings yet':'No results yet',empty);
+        element('p','This view is ready. Results will appear here once groups and student attempts are available.',empty);
+      } else element('p',tab==='Start Exam'?'No groups are set up yet. Add a group and enroll students to prepare an exam.':'No groups are available yet.',content);
       return;
     }
     if (tab === 'Live Monitoring') {
