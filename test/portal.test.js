@@ -5,10 +5,12 @@ import { codePattern, remaining, positionForRpc } from '../student/flow.js';
 import { borderline, online } from '../admin/rules.js';
 import { canStart, missingDevices, acquireDevice } from '../student/devices.js';
 
-test('codes and positions match the student form and staging index', () => {
+test('codes and positions match the student form and staging index', async () => {
   assert(codePattern.test('ABJNPZ29'));
   assert(codePattern.test('39868561'));
   assert(codePattern.test('00010010'));
+  const claimMigration=await readFile(new URL('../staging/numeric-claim-pattern.sql',import.meta.url),'utf8');
+  assert.match(claimMigration,/\^\(\[0-9\]\{8\}\|\[A-HJ-NP-Z2-9\]\{8\}\)\$/);
   for (const code of ['ABJNPZ20','ABINPZ29','ABJNOZ29','ABJNPZ2','ABJNPZ222','1234567A']) assert(!codePattern.test(code));
   assert.equal(positionForRpc(1),0);
   assert.equal(positionForRpc(40),39);
