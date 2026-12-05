@@ -10,7 +10,6 @@ export async function dataManagement(body, staffRpc, ui) {
   const search=element('input',null,toolbar);search.type='search';search.placeholder='Filter by name or email';
   const bulk=element('div',null,body);bulk.className='row';
   const listing=element('div',null,body);
-  const warning=element('p',null,body);warning.className='warning';
   let records=[];
   const selected=new Set();
   const label=()=>category.value==='staff'?'staff accounts':'students';
@@ -21,7 +20,7 @@ export async function dataManagement(body, staffRpc, ui) {
   function render(){
     bulk.replaceChildren();listing.replaceChildren();
     const all=action('Select all visible '+label(),bulk,()=>{
-      for(const item of filtered())selected.add(item.id);
+      for(const item of filtered())if(!item.protected)selected.add(item.id);
       render();
     });all.className='secondary';
     const none=action('Clear selection',bulk,()=>{selected.clear();render();});none.className='secondary';
