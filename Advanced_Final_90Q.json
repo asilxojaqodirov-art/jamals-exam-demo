@@ -1,0 +1,1084 @@
+{
+  "questions": [
+    {
+      "section": "Reading",
+      "prompt": "Which choice best states the main idea of the marsh-restoration text?",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "The marsh recovered because the team planted a larger number of reeds than expected.",
+        "The study proves that flooding is more important than native seed sources in wetland recovery.",
+        "An unplanned but locally supported process aided a marsh restoration, though the result may not generalize.",
+        "The restoration team intends to replace all planted species with shorebird habitat."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "As used in the text, “intact” most nearly means",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "unoccupied",
+        "undamaged",
+        "unmeasured",
+        "unusual"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "According to the text, what carried seeds into the restored marsh?",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "shorebirds returning from the mudflats",
+        "seasonal floodwater from upstream",
+        "reeds planted by the restoration team",
+        "wind from the lake"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "Why does Sen mention nearby seed sources and an intact water cycle?",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "To argue that the team should have imported additional plants",
+        "To identify conditions that may limit whether the result applies elsewhere",
+        "To explain why shorebirds avoided the restored marsh",
+        "To show that the marsh was not actually damaged"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes the role of the drainage channels in the text?",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "They were built after the sedges appeared to redirect the lake.",
+        "They prevented seasonal flooding from reaching planted reeds.",
+        "They provided a route for water and seeds while preserving an existing process.",
+        "They were used to measure the number of shorebirds."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "The text indicates that the team’s decision to preserve the old drainage pattern was",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "made specifically to attract shorebirds.",
+        "not intended to produce the later arrival of native sedges.",
+        "based on evidence that imported plants always fail.",
+        "a response to Sen’s later recommendation."
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which statement is best supported by the text?",
+      "passage": "Researchers studying a restored marsh on the edge of Lake Arven expected planted reeds to dominate the site for years. Instead, native sedges appeared in the second growing season. Soil cores revealed that the restoration team had left several shallow channels open to seasonal flooding. Water carried seeds from an upstream preserve, while brief dry intervals exposed mudflats used by shorebirds. The team had not planned this combination; it emerged from a decision to preserve the old drainage pattern rather than level the site. Ecologist Mira Sen cautioned that the result does not prove that passive restoration is always superior. The marsh had nearby seed sources and a relatively intact water cycle—conditions absent at many damaged wetlands. Sen argues that restoration plans should identify which ecological processes can be restarted locally before importing large numbers of plants.",
+      "options": [
+        "Dry intervals prevent native plants from establishing.",
+        "Passive restoration is more successful than active planting in every wetland.",
+        "Shorebirds carry most seeds into restored marshes.",
+        "Restoration outcomes can depend on nearby ecological resources."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best states the main idea of the mural-preservation text?",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "A conservator chose to preserve a mural’s altered surface and interpret its history rather than restore its former appearance.",
+        "A museum decided to repaint a mural after discovering its original artist.",
+        "Visitors persuaded a museum to remove a mural affected by pollution.",
+        "Chemical tests showed that the mural’s darker areas were painted by a second artist."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "As used in the text, “cautious” most nearly means",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "doubtful",
+        "fearful",
+        "careful",
+        "secretive"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "What did Cole’s chemical tests indicate about the mural’s darker patch?",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "It resulted from a reaction between pigment and airborne compounds.",
+        "It was added by another artist.",
+        "It had been hidden beneath a removable barrier.",
+        "It was caused by the museum’s new lighting."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "Why did Cole install a removable barrier?",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "To conceal the mural from visitors until it could be repainted",
+        "To reduce exposure while keeping the altered surface visible",
+        "To restore the blue color by adding a new pigment",
+        "To separate the mural from the museum’s industrial surroundings"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "The sentence about visitors initially describing the mural as unfinished primarily serves to",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "suggest that Cole had left part of the mural unpainted.",
+        "show that the museum’s interpretation did not immediately shape every visitor’s response.",
+        "explain why the museum removed the barrier.",
+        "establish that visitors preferred the mural’s earlier color."
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "According to Cole, preservation involves deciding",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "which aspects of an artwork’s history should remain visible.",
+        "how to return every artwork to its original condition.",
+        "whether museums should display works affected by pollution.",
+        "which artist should receive credit for chemical changes."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes the relationship between the mural’s color change and the building’s surroundings?",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "The museum treated the change as a trace of the environment in which the mural existed.",
+        "The change erased all evidence of the building’s industrial past.",
+        "The color change proved that the mural had been moved from another building.",
+        "The surroundings had no effect on the pigment."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "The text most strongly suggests that the later generation of conservators differed from the earlier one by",
+      "passage": "In the early twentieth century, conservators often treated fading pigments as defects to be corrected by repainting. A later generation took a more cautious approach. At the Bellweather Museum, conservator Imani Cole examined a mural whose blue surface had dulled unevenly. Chemical tests showed that the original pigment had reacted with sulfur compounds in the air; a darker patch was not evidence of a different artist's hand. Rather than repaint the entire wall, Cole installed a removable barrier that reduced exposure while leaving the altered surface visible. Visitors initially described the mural as unfinished. Over time, however, the museum's labels encouraged them to see the color change as a record of the building's industrial surroundings. Cole notes that preservation is not a promise to freeze an artwork at one moment: it is a decision about which traces of its history should remain legible.",
+      "options": [
+        "regarding visible aging as potentially meaningful rather than automatically correcting it.",
+        "preferring chemical tests to historical research.",
+        "believing that all pigments should be left unprotected.",
+        "restricting museum labels to technical information."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes Nura at the beginning of the text?",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "She is delivering an apology to someone in the city.",
+        "She is preparing to board the last ferry with her brother.",
+        "She has decided to leave the island permanently.",
+        "She is waiting at the pier and considering what her brother said about the bridge."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "What does Nura discover when she opens the letter?",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "It lists dates and train times rather than an apology.",
+        "It contains an apology she had expected.",
+        "It is addressed to her brother.",
+        "It has been damaged by the ferry’s wake."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "The description of the bridge’s towers as seeming to “divide the horizon” mainly conveys",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "the city’s refusal to accept ferry passengers.",
+        "the bridge’s failure to withstand the weather.",
+        "Nura’s mixed perception of a structure meant to connect places.",
+        "Nura’s excitement about traveling by bus."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "Why does the text mention that the ferry’s wake had disappeared?",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "To suggest that Nura had missed the ferry",
+        "To emphasize that the harbor had become calm after the ferry left",
+        "To show that the letter had fallen into the water",
+        "To explain why the gull could not land"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes Nura’s decision at the end of the text?",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "She decides to accept her brother’s argument without question.",
+        "She returns home because the next bus has already departed.",
+        "She throws the letter away and boards the ferry.",
+        "She walks toward the bridge despite not having resolved what she will say."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "The final sentence primarily emphasizes that Nura",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "is acting before she has fully resolved her feelings.",
+        "has reached a clear conclusion about her relationship.",
+        "does not know where the bridge leads.",
+        "has forgotten the letter in her pocket."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes the function of the gull in the text?",
+      "passage": "When the last ferry left, Nura stayed on the pier to watch the harbor lamps come on. Her brother had told her that the new bridge would make the island feel closer to the city. From the water, though, its white towers seemed to divide the horizon into two neat halves. Nura unfolded the letter she had carried all afternoon. It was not an apology, as she had hoped, but a list of dates and train times. She read it twice, then folded it along the same creases. The ferry's wake had already disappeared. A gull settled on the rail beside her, watched the dark water, and lifted away without a sound. Nura put the letter in her coat pocket and walked toward the bridge, not because she had decided what to say, but because the next bus would not wait.",
+      "options": [
+        "Its brief, quiet presence parallels the restrained mood of the scene.",
+        "It delivers the letter that changes Nura’s plans.",
+        "It signals that the harbor is unsafe for ferries.",
+        "It reminds Nura of a promise made by her brother."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes the central idea of Nura’s scene?",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "Researchers found that household energy use fell after a summer of tree planting.",
+        "The pilot proves that reflective roofs are more effective than trees in every neighborhood.",
+        "A city pilot suggests that different cooling measures work differently across urban spaces, supporting locally adapted plans.",
+        "Two teams disagree about whether dense neighborhoods can be cooled."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "According to the text, what was a limitation of the reflective-roof intervention?",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "It cooled only the areas directly beneath tree canopies.",
+        "It increased average sidewalk temperature near mature trees.",
+        "It had a more even blockwide effect but did little for shaded courtyards.",
+        "It was tested for several years but not across different blocks."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "As used in the text, “pilot” most nearly refers to",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "a computer model",
+        "a flight instructor",
+        "a permanent city policy",
+        "a preliminary trial"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "What did the pilot find about blocks receiving both interventions?",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "Their household energy use was measured and fell sharply.",
+        "They experienced no temperature change because the interventions canceled each other.",
+        "They cooled only where roofs were shaded by trees.",
+        "Their average surface temperature fell the most, but the effects did not simply add together."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "Why does Patel mention that the pilot lasted only one summer?",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "To explain why the study could not support any conclusions",
+        "To show that roof reflectivity changes from year to year",
+        "To argue that the city should stop planting trees",
+        "To qualify how broadly the findings should be applied"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which conclusion is best supported by the pilot?",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "A single intervention will always cool every part of a neighborhood equally.",
+        "Combining interventions produces exactly the sum of their separate effects.",
+        "Street trees and reflective roofs affect different urban spaces in different ways.",
+        "Reflective roofs are ineffective in neighborhoods with courtyards."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Reading",
+      "prompt": "Which choice best describes the relationship between the two teams’ proposals?",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "One team’s proposal was tested while the other was not.",
+        "The pilot rejects both proposals in favor of air conditioning.",
+        "The teams agree that only mature trees can reduce heat.",
+        "The pilot compares them as distinct approaches and also examines their combined use."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Reading",
+      "prompt": "The final sentence most strongly suggests that city planners should",
+      "passage": "Two teams have proposed different ways to reduce heat in dense neighborhoods. The first recommends planting street trees, which shade pavement and release water vapor. The second favors reflective roofs, which return more sunlight to the atmosphere. A city pilot compared blocks receiving one intervention with blocks receiving both. On blocks with trees alone, afternoon sidewalk temperatures fell most near mature canopies; reflective roofs had a more even effect across each block but did little to cool shaded courtyards. Where both measures were used, average surface temperature fell the most, though the combined effect was smaller than the sum of the separate effects. Project lead Arun Patel cautions that the pilot lasted only one summer and did not measure household energy use. The findings support adapting heat plans to local street form rather than choosing a single citywide remedy.",
+      "options": [
+        "use reflective roofs on every block.",
+        "select measures according to local physical conditions.",
+        "wait until household energy data are available before acting.",
+        "replace trees with roofs wherever courtyards exist."
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "The committee reviewed the proposal twice, ______ it postponed a final vote until the cost estimates were verified.",
+      "passage": "",
+      "options": [
+        "for example,",
+        "nevertheless,",
+        "similarly,",
+        "in particular,"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "The word “mitigate” most nearly means ______ in the sentence “The new wetland buffers mitigate flooding downstream.”",
+      "passage": "",
+      "options": [
+        "worsen",
+        "reduce",
+        "measure",
+        "predict"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "The archive contains letters, maps, and a ledger; ______, researchers can trace how the harbor changed over time.",
+      "passage": "",
+      "options": [
+        "meanwhile",
+        "in contrast",
+        "consequently",
+        "for instance"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice completes the sentence using standard punctuation? “The instrument was calibrated carefully ______ its readings still varied in cold weather.”",
+      "passage": "",
+      "options": [
+        "; however",
+        "however,",
+        "; however,",
+        "however"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "A researcher compared two groups of seedlings. The second group received less water. ______ it grew more slowly.",
+      "passage": "",
+      "options": [
+        "In the same way,",
+        "Nevertheless,",
+        "For example,",
+        "As a result,"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice is the most concise and precise revision? “The reason the trial was repeated again was because the first sensor failed.”",
+      "passage": "",
+      "options": [
+        "The trial was repeated again for the reason that the first sensor failed.",
+        "The trial was repeated because the first sensor failed.",
+        "The reason was that the first sensor failed, and so the trial was repeated again.",
+        "Because of the first sensor failure, that was the reason for repeating the trial again."
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice completes the sentence with correct subject-verb agreement? “Neither the survey responses nor the interview transcript ______ a clear explanation.”",
+      "passage": "",
+      "options": [
+        "provide",
+        "have provided",
+        "are providing",
+        "provides"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which revision correctly places the modifier? “Walking through the greenhouse, the labels were easy for Mina to read.”",
+      "passage": "",
+      "options": [
+        "The labels were easy, walking through the greenhouse, for Mina to read.",
+        "The labels, walking through the greenhouse, were easy for Mina to read.",
+        "Mina, the labels were easy to read while walking through the greenhouse.",
+        "Walking through the greenhouse, Mina could easily read the labels."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Writing",
+      "prompt": "The board approved the smaller test site. ______, the project team began monitoring water quality there.",
+      "passage": "",
+      "options": [
+        "Nonetheless",
+        "Conversely",
+        "For instance",
+        "Accordingly"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice correctly punctuates the sentence? “The device has one limitation ______ it cannot operate below freezing.”",
+      "passage": "",
+      "options": [
+        "limitation: it",
+        "limitation, it",
+        "limitation; because it",
+        "limitation, because; it"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "A historian found that two maps used different names for the same inlet. Which transition best introduces the implication? “The labels differ. ______, the maps may reflect competing local conventions.”",
+      "passage": "",
+      "options": [
+        "Earlier",
+        "Therefore",
+        "Likewise",
+        "Instead"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice completes the sentence with the most precise word? “The new procedure is ______ because it reduces handling time without sacrificing accuracy.”",
+      "passage": "",
+      "options": [
+        "temporary",
+        "decorative",
+        "efficient",
+        "distant"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice completes the sentence using the correct verb tense? “By the time the observatory opened, the engineers ______ the telescope’s tracking system.”",
+      "passage": "",
+      "options": [
+        "test",
+        "will test",
+        "had tested",
+        "are testing"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice correctly punctuates the nonessential clause? “The observatory ______ which opened in 1928 ______ now houses a public archive.”",
+      "passage": "",
+      "options": [
+        "observatory which opened in 1928, now",
+        "observatory, which opened in 1928, now",
+        "observatory, which opened in 1928 now,",
+        "observatory which opened, in 1928, now"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice best combines the sentences? “The alloy is light. It resists corrosion. Engineers selected it for the coastal sensors.”",
+      "passage": "",
+      "options": [
+        "Engineers selected the alloy for coastal sensors, it is light and corrosion-resistant.",
+        "The alloy is light, engineers selected it, and it resists corrosion for coastal sensors.",
+        "The alloy resists corrosion; engineers selected it because the coastal sensors are light.",
+        "Because it is light and resists corrosion, the alloy was selected for the coastal sensors."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Writing",
+      "prompt": "A student is writing about a study that found that a certain seed germinates best after brief exposure to smoke. Which sentence best supports the claim that fire can aid some plant species?",
+      "passage": "",
+      "options": [
+        "In one controlled trial, seeds exposed briefly to smoke germinated at a higher rate than untreated seeds.",
+        "The study was conducted by botanists at a regional university.",
+        "Some forests experience fires during dry summers.",
+        "The researchers published their findings in a journal."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "The report describes a surprising decline in algae after a nutrient-rich stream entered the lake. ______, researchers found that the stream also carried a compound that limited algal growth.",
+      "passage": "",
+      "options": [
+        "For the same reason",
+        "On closer inspection",
+        "In summary",
+        "In contrast"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice avoids an unclear pronoun? “When the lab replaced the pump, it reduced the noise.”",
+      "passage": "",
+      "options": [
+        "When it replaced the pump, the noise was reduced by it.",
+        "When the lab replaced the pump, it was quieter.",
+        "The lab replaced the pump, which reduced it.",
+        "Replacing the pump reduced the lab’s noise."
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice completes the sentence with correct parallel structure? “The field team mapped the shoreline, collected water samples, and ______.”",
+      "passage": "",
+      "options": [
+        "recorded bird counts",
+        "bird counts were recorded",
+        "to record the bird counts",
+        "the recording of bird counts"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "A writer wants to emphasize that a conclusion is tentative. Which word best fits? “The early results ______ that the coating slows corrosion, but longer trials are needed.”",
+      "passage": "",
+      "options": [
+        "prove",
+        "suggest",
+        "guarantee",
+        "contradict"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which sentence uses the apostrophe correctly?",
+      "passage": "",
+      "options": [
+        "The researcher’s notes were stored in the archive, when referring to many researchers.",
+        "The researchers notes’ were stored in the archive.",
+        "The researchers’ notes were stored in the archive.",
+        "The researchers notes were stored in the archive’s."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "The first trial used a glass container; the second used a metal one. ______, both trials kept the volume and temperature constant.",
+      "passage": "",
+      "options": [
+        "In both cases",
+        "As a result",
+        "By contrast",
+        "For this reason"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice is the clearest revision? “There are many reasons why the coastal path floods, including the fact that tides are high.”",
+      "passage": "",
+      "options": [
+        "High tides are one of the reasons why there are floods on the coastal path.",
+        "There are many reasons for flooding of the coastal path, including the fact of tides being high.",
+        "The coastal path floods for several reasons, including high tides.",
+        "The coastal path, there are many reasons it floods, and tides are high."
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice completes the sentence with the correct pronoun? “Each of the samples was labeled before ______ was placed in storage.”",
+      "passage": "",
+      "options": [
+        "it",
+        "they",
+        "them",
+        "those"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "A passage explains that a town replaced a single large bus with two smaller buses on low-ridership routes. Which evidence best supports the claim that the change increased service flexibility?",
+      "passage": "",
+      "options": [
+        "The town’s bus depot was built in 1984.",
+        "The smaller buses can be reassigned to different routes during the day.",
+        "The buses are painted the same color as the former bus.",
+        "Some riders prefer to sit near the front."
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which transition best completes the sentence? “The first sensor measures air temperature. ______, the second records humidity.”",
+      "passage": "",
+      "options": [
+        "By comparison",
+        "Instead",
+        "In addition",
+        "Nevertheless"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice uses a colon correctly?",
+      "passage": "",
+      "options": [
+        "The survey measured three variables: distance, speed, and direction.",
+        "The survey: measured three variables, distance, speed, and direction.",
+        "The survey measured: distance, speed, and direction.",
+        "The survey measured three: variables distance, speed, and direction."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "A student wants to introduce a counterexample to the claim that all seeds require light to germinate. Which sentence best serves that purpose?",
+      "passage": "",
+      "options": [
+        "Some desert seeds germinate underground before reaching the surface.",
+        "Light varies in intensity throughout the day.",
+        "Many gardeners label seed packets with planting dates.",
+        "The experiment used identical trays."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which choice is the most logical conclusion? “The first year of measurements showed that the restored slope retained more rainwater than the paved one. The team will continue monitoring both sites. ______.”",
+      "passage": "",
+      "options": [
+        "Additional seasons of data will show whether the difference persists.",
+        "The paved site was measured before the restored slope existed.",
+        "Rainwater is composed of hydrogen and oxygen.",
+        "The team has already stopped measuring the sites."
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Writing",
+      "prompt": "Which sentence correctly punctuates a quotation?",
+      "passage": "",
+      "options": [
+        "The curator called, the map “a record of changing boundaries.”",
+        "The curator called the map “a record of changing boundaries”.",
+        "The curator called the map, “a record of changing boundaries.”",
+        "The curator called the map “a record of changing boundaries.”"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "If 3(2x − 1) = 5x + 7, what is the value of x?",
+      "passage": "",
+      "options": [
+        "8",
+        "9",
+        "11",
+        "10"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "A line has slope −3 and passes through (2, 5). Which equation represents the line?",
+      "passage": "",
+      "options": [
+        "y = −3x + 11",
+        "y = 3x − 1",
+        "y = −3x − 1",
+        "y = 3x + 11"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "The equation x² − 7x + 12 = 0 has two solutions. What is the greater solution?",
+      "passage": "",
+      "options": [
+        "3",
+        "4",
+        "6",
+        "12"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "For f(x) = 2x² − 3, what is f(−2)?",
+      "passage": "",
+      "options": [
+        "−11",
+        "1",
+        "11",
+        "5"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "For f(x) = x² − 8x + 11, what is the minimum value of f(x)?",
+      "passage": "",
+      "options": [
+        "−5",
+        "−9",
+        "−3",
+        "5"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "An arithmetic sequence begins 5, 12, 19, 26, … What is its 12th term?",
+      "passage": "",
+      "options": [
+        "82",
+        "80",
+        "75",
+        "89"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "A box contains 4 red and 6 blue tiles. Two tiles are drawn at random without replacement. What is the probability that both are red?",
+      "passage": "",
+      "options": [
+        "4/25",
+        "2/15",
+        "1/5",
+        "3/10"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "A triangle has perpendicular sides of lengths 6 and 8. What is the length of its hypotenuse?",
+      "passage": "",
+      "options": [
+        "9",
+        "10",
+        "12",
+        "14"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "The circle x² + y² − 6x + 4y − 12 = 0 has what radius?",
+      "passage": "",
+      "options": [
+        "5",
+        "4",
+        "3",
+        "6"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "A culture starts with 500 cells and grows by 8% each hour. Which expression gives the number of cells after 3 hours?",
+      "passage": "",
+      "options": [
+        "500(0.08)³",
+        "500(1.08)³",
+        "500 + 8(3)",
+        "500(1.8)³"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "If 3^(2x − 1) = 27, what is x?",
+      "passage": "",
+      "options": [
+        "2",
+        "1",
+        "3",
+        "4"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "For x ≠ 0, which expression is equivalent to (x² − 9)/(x − 3)?",
+      "passage": "",
+      "options": [
+        "x − 3",
+        "x + 3",
+        "x² + 3",
+        "x − 9"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "If |2x − 5| = 9, what is the sum of the two possible values of x?",
+      "passage": "",
+      "options": [
+        "−2",
+        "2",
+        "5",
+        "7"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Math",
+      "prompt": "A line is parallel to y = 2x − 5 and passes through (−1, 4). What is its y-intercept?",
+      "passage": "",
+      "options": [
+        "6",
+        "4",
+        "2",
+        "8"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "A geometric sequence begins 2, 6, 18, … What is its seventh term?",
+      "passage": "",
+      "options": [
+        "486",
+        "729",
+        "2,187",
+        "1,458"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "The mean of 4, 7, 10, and k is 9. What is k?",
+      "passage": "",
+      "options": [
+        "11",
+        "13",
+        "17",
+        "15"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "What is the maximum value of f(x) = −(x − 3)² + 10?",
+      "passage": "",
+      "options": [
+        "3",
+        "7",
+        "13",
+        "10"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "If f(x) = 2x² − 3 and g(x) = x + 1, what is g(f(2))?",
+      "passage": "",
+      "options": [
+        "4",
+        "6",
+        "5",
+        "7"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "Which is a factorization of x³ − 4x?",
+      "passage": "",
+      "options": [
+        "x(x − 4)²",
+        "(x − 4)(x + 1)(x − 1)",
+        "x(x − 2)(x + 2)",
+        "(x − 2)²(x + 2)"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Math",
+      "prompt": "A cylinder has radius 3 and height 5. What is its volume?",
+      "passage": "",
+      "options": [
+        "15π",
+        "30π",
+        "45π",
+        "90π"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Math",
+      "prompt": "In a right triangle, the side opposite angle θ is 5 and the hypotenuse is 13. What is sin θ?",
+      "passage": "",
+      "options": [
+        "13/5",
+        "12/13",
+        "5/12",
+        "5/13"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "For h(x) = (2x + 3)/(x − 1), what is h⁻¹(5)?",
+      "passage": "",
+      "options": [
+        "−8/3",
+        "−2",
+        "8/3",
+        "4"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Math",
+      "prompt": "What is the median of the data set 3, 4, 7, 9, 12, 15, 18, 20?",
+      "passage": "",
+      "options": [
+        "8",
+        "8.5",
+        "10.5",
+        "9"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Math",
+      "prompt": "For x ≠ 2, solve (x² − 4)/(x − 2) = 7.",
+      "passage": "",
+      "options": [
+        "x = 11",
+        "x = 7",
+        "x = 9",
+        "x = 5"
+      ],
+      "correct": 3
+    },
+    {
+      "section": "Math",
+      "prompt": "The system 2x + y = 11 and x − y = 1 has what value of x?",
+      "passage": "",
+      "options": [
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "If log₂(x) = 5, what is x?",
+      "passage": "",
+      "options": [
+        "10",
+        "32",
+        "25",
+        "16"
+      ],
+      "correct": 1
+    },
+    {
+      "section": "Math",
+      "prompt": "A circle has center (2, −1) and radius 4. Which equation represents it?",
+      "passage": "",
+      "options": [
+        "(x − 2)² + (y + 1)² = 16",
+        "(x + 2)² + (y − 1)² = 4",
+        "(x − 2)² + (y + 1)² = 4",
+        "(x + 2)² + (y − 1)² = 16"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "For the data 2, 2, 6, 6, what is the population standard deviation?",
+      "passage": "",
+      "options": [
+        "0",
+        "1",
+        "2",
+        "4"
+      ],
+      "correct": 2
+    },
+    {
+      "section": "Math",
+      "prompt": "A circle centered at the origin is tangent to the line y = 5. What is the circle’s radius?",
+      "passage": "",
+      "options": [
+        "5",
+        "2.5",
+        "10",
+        "25"
+      ],
+      "correct": 0
+    },
+    {
+      "section": "Math",
+      "prompt": "If 5 workers complete a task in 12 hours at a constant rate, how many hours would 8 workers take?",
+      "passage": "",
+      "options": [
+        "6",
+        "8",
+        "7.5",
+        "9.6"
+      ],
+      "correct": 2
+    }
+  ]
+}

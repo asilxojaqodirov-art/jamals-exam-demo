@@ -415,6 +415,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     issued.add(examField.value);
     assignment.replaceChildren();
     element('h3','Assigned codes',assignment);
+    assignment.classList.add('issued-codes');
     rows(assignment,['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code]));
     action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
     setTimeout(render,0);
@@ -625,7 +626,7 @@ async function show(tab) {
           if(widget.guardKey!==guardKey){
           widget.guardKey=guardKey;widget.card.querySelector('.guard-badge')?.remove();
           if(attempt.guard_reason){
-            const badge=element('div',null,widget.card);badge.className='guard-badge';badge.dataset.severity=attempt.guard_paused_at?'red':'yellow';
+            const badge=element('div',null,widget.card);badge.className='guard-badge';badge.dataset.severity=attempt.guard_paused_at||attempt.guard_reason==='SCREEN_RECORDING_DETECTED'?'red':'yellow';
             element('strong',attempt.guard_reason.replaceAll('_',' ')+' · '+attempt.guard_warnings+' warnings',badge);
             if(attempt.guard_proctor_required&&['Admin','Proctor'].includes(role)){
               const note=element('input',null,badge);note.placeholder='Proctor review note';note.setAttribute('aria-label','Proctor review note');

@@ -119,3 +119,4 @@ input[type=checkbox],progress{accent-color:var(--green)}
 @media(prefers-reduced-motion:reduce){#staff-nav button[aria-busy=true]::after{animation:none}}
 
 .guard-badge{padding:.65rem;border:2px solid #dfbd55;border-radius:.4rem;background:#3a301b;color:#ffe59c}.guard-badge[data-severity=red]{border-color:#f56e76;background:#4d2228;color:#ffd1d5}.guard-badge input{width:100%;margin:.5rem 0}
+.issued-codes table td:last-child{font:800 1.45rem/1.2 ui-monospace,monospace;letter-spacing:.18em;color:#f4d878;white-space:nowrap}

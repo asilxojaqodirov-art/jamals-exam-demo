@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Diagnostics;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 
@@ -12,6 +13,8 @@ internal static class Program
  private static Window window=null!;
  private static CoreWebView2 core=null!;
  private static string journal=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"JamalsExam","active-attempt.json");
+ private static readonly HashSet<string> recorders=new(StringComparer.OrdinalIgnoreCase){"obs64","obs32","gamebar","gamebarftserver","snippingtool","screenclippinghost","sharex","bandicam","bdcam","camtasia","camtasiaprocess","fraps","xsplit.core","xsplit"};
+ private static bool recorderWasRunning;
  private delegate IntPtr Hook(int code,IntPtr message,IntPtr data);
  private static readonly Hook callback=Keyboard;
  private static IntPtr hook;
@@ -63,6 +66,12 @@ internal static class Program
      }catch{Send(new{reply=id,error="Native exam operation failed"});}
     };
     hook=SetWindowsHookEx(13,callback,GetModuleHandle(null),0);
+    var recorderTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
+    recorderTimer.Tick+=(_,_)=>{
+     bool found=locked&&Process.GetProcesses().Any(p=>{try{return recorders.Contains(Path.GetFileNameWithoutExtension(p.MainModule?.FileName??p.ProcessName));}catch{return recorders.Contains(p.ProcessName);}});
+     if(found!=recorderWasRunning){recorderWasRunning=found;Send(new{kind="recording",active=found});}
+    };
+    recorderTimer.Start();
     view.Source=new Uri($"https://{Host}/index.html");
    }catch{MessageBox.Show(window,"Unable to start the exam. Ask your proctor.",window.Title);allowClose=true;window.Close();}
   };

@@ -40,7 +40,7 @@ const deviceState = (state, missing = missingDevices(streams)) =>
 const guard=examGuard({active:()=>permissionsActive&&stage!=='complete',sessionActive:()=>!!attempt?.token&&stage!=='complete',video:()=>camera,
  report:(action,reason=null,event=null)=>call('guard',{p_action:action,p_reason:reason,p_event:event}),
  abort:(reason,keepalive)=>abortAttempt(reason,keepalive),resumed:async state=>{attempt.module_started_at=state.module_started_at;await question(currentPosition);}});
-const native=nativeShell({event:reason=>guard.event(reason),abort:abortAttempt});
+const native=nativeShell({event:reason=>guard.event(reason),recording:active=>guard.recording(active),abort:abortAttempt});
 let aborting, abortToken;
 async function abortAttempt(reason,keepalive=false,token=attempt?.token){
  if(!token||stage==='complete')return;

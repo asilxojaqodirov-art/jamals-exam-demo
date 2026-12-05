@@ -1,4 +1,4 @@
-export function nativeShell({event,abort}) {
+export function nativeShell({event,abort,recording=()=>{}}) {
  const tauri=window.__TAURI__;
  const wpf=window.chrome?.webview;
  const pending=new Map();
@@ -9,6 +9,10 @@ export function nativeShell({event,abort}) {
  };
  let closing=false,recoveryToken,lastEvent=0,lastReason;
  async function receive(message){
+  if(message.kind==='recording'){
+   recording(message.active===true);
+   return;
+  }
   if(message.kind==='recover'){
    const token=message.token;recoveryToken=token;
    if(token){const result=await abort('process_interrupted',false,token);await invoke('guard_clear');recoveryToken=undefined;return result;}
