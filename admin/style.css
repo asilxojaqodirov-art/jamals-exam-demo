@@ -443,3 +443,124 @@ body.staff-login>header{max-width:none;margin:0;padding:1.1rem 2rem;background:#
  #app .assign-codes{left:1rem;right:1rem;bottom:calc(85px + env(safe-area-inset-bottom));width:auto}
  #app .cctv-grid{grid-template-columns:1fr}
 }
+
+/* Token layer v2: fixed shell, scrollable middle nav, pinned settings + action bars. */
+:root{--surface:#fff;--on-surface:#0f1f1a;--sidebar:#141f1c;--primary:#3cb85c;--border:#d0d7d3;--row-alt:#f2f5f3;color-scheme:light;background:#f3f6f4;color:var(--on-surface)}
+body.staff{padding:0;background:#f3f6f4;color:var(--on-surface)}
+body.staff>header{display:none}
+.staff main{width:100%;max-width:none;min-height:100vh;margin:0;padding:0;overflow:visible}
+#app{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:72px 1fr;min-height:100vh;margin-left:240px;background:#f3f6f4}
+#staff-nav{position:fixed;inset:0 auto 0 0;z-index:20;width:240px;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:stretch;gap:0;overflow:hidden;margin:0;padding:0;background:var(--sidebar);border:0;color:#fff}
+.nav-brand{position:relative;top:auto;z-index:2;flex:none;min-height:72px;margin:0;padding:.85rem 1rem;border-bottom:1px solid #ffffff24;background:var(--sidebar)}
+.brand-mark{width:2.35rem;height:2.35rem;border-radius:.65rem;background:var(--primary);color:#0f1f1a;box-shadow:none}
+.brand-copy strong{color:#fff;font-size:.95rem}.brand-copy span{color:#c1d0c8}
+#staff-nav .nav-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:.6rem .55rem;scrollbar-color:#57665e var(--sidebar);scrollbar-width:thin}
+#staff-nav .nav-section{display:block;margin:0 0 .6rem}
+#staff-nav .nav-label{padding:.5rem .65rem .3rem;color:#d2ddd6;font-size:.68rem;line-height:1.5;font-weight:750;letter-spacing:.08em}
+#staff-nav button[data-tab]{position:relative;display:flex;align-items:center;gap:.7rem;width:100%;min-height:44px;margin:.12rem 0;padding:.5rem .65rem;border:1px solid transparent;border-radius:.5rem;background:transparent;color:#f7faf8;text-align:left;font-size:.9rem;font-weight:600;line-height:1.4;box-shadow:none;transition:background .16s ease,border-color .16s ease,color .16s ease}
+#staff-nav button[data-tab]:hover{transform:none;background:#ffffff16;color:#fff}
+#staff-nav button[data-tab][aria-pressed=true]{background:var(--primary);border-color:var(--primary);color:#0f1f1a;font-weight:750;box-shadow:none}
+#staff-nav button[data-tab] .nav-icon{flex:0 0 1.75rem;width:1.75rem;height:1.75rem;border-radius:.45rem;background:#ffffff16;color:#fff}
+#staff-nav button[data-tab][aria-pressed=true] .nav-icon{background:#0f1f1a20;color:#0f1f1a}
+#staff-nav .nav-footer{flex:none;margin-top:auto;padding:.45rem .55rem .65rem;border-top:1px solid #ffffff24;background:var(--sidebar)}
+#staff-nav .nav-footer button[data-tab]{margin:0}
+.staff-header{grid-column:1;grid-row:1;position:sticky;top:0;z-index:10;min-height:72px;margin:0;padding:.6rem clamp(1rem,2.5vw,2rem);background:#fff;border-bottom:1px solid var(--border);backdrop-filter:blur(14px)}
+.staff-header h1{color:var(--on-surface);font-size:1.05rem;line-height:1.3}
+.staff-header h1::before{content:"JAMALS EXAM PORTAL";color:#53645b;font-size:.72rem;letter-spacing:.06em}
+.staff-header>span:not(.menu-toggle){background:#edf7ef;border-color:#c5e5cb;color:#185f2d}
+.staff-header button:not(.menu-toggle){min-height:44px;padding:.5rem 1rem;background:#141f1c;color:#fff;border-color:#141f1c;border-radius:.5rem}
+#app>section{grid-column:1;grid-row:2;justify-self:center;width:min(100%,1200px);max-width:1200px;min-width:0;margin:0;padding:1.5rem clamp(1rem,2vw,1.5rem) 3rem;animation:workspace-enter .25s ease-out both}
+#app>section>h2{margin:0 0 1rem;color:var(--tab,#0f1f1a);font-size:1.75rem;line-height:1.5;letter-spacing:-.02em;font-weight:750}
+#app>section>h2::after{display:none}
+#app,#app *{--control-radius:8px}
+#app button,#app input,#app select,#app textarea{font:inherit;font-size:14px;line-height:1.5;border-radius:var(--control-radius)}
+#app button{min-height:44px;padding:8px 16px;border:1px solid var(--border);background:#141f1c;color:#fff;font-weight:650;box-shadow:none;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+#app button:hover:not(:disabled){transform:translateY(-1px);background:#24362f;border-color:#53675d;box-shadow:none}
+#app button:active:not(:disabled){transform:none}
+#app button:disabled{opacity:1;background:#e5e9e6!important;border-color:#d7dcd8!important;color:#536159!important;cursor:not-allowed;box-shadow:none}
+#app button.primary,#app button[aria-pressed=true],#app .question-actions #advance{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:750}
+#app button.primary:hover:not(:disabled),#app button[aria-pressed=true]:hover:not(:disabled){background:#329d4e;border-color:#329d4e}
+#app input:not([type=checkbox]):not([type=radio]),#app select,#app textarea{min-height:44px;padding:8px 12px;border:1px solid var(--border);background:#fff;color:var(--on-surface);font-size:14px}
+#app input::placeholder,#app textarea::placeholder{color:#58665f;opacity:1}
+#app input:focus-visible,#app select:focus-visible,#app textarea:focus-visible,#app button:focus-visible{outline:3px solid #3cb85c55;outline-offset:2px;border-color:var(--primary)}
+#app input[type=checkbox]{width:1.15rem;height:1.15rem;accent-color:var(--primary)}
+#app .panel,#app article,#app fieldset,#app details{padding:1rem;margin:0 0 1rem;border:1px solid #e0e5e2;border-radius:12px;background:#fff;color:var(--on-surface);box-shadow:0 1px 2px #0f1f1a12}
+#app article{margin:.5rem 0;padding:1rem}
+#app p,#app dt,#app dd,#app label{color:var(--on-surface)}
+#app .muted,#app small{color:#43564b}
+#app .row,#app .grid{gap:1rem}
+#app .scroll{max-width:100%;overflow:auto;border:1px solid var(--border);border-radius:8px;background:#fff;box-shadow:none}
+#app table{width:100%;min-width:0;border-collapse:collapse;background:#fff;color:var(--on-surface)}
+#app thead th{position:sticky;top:0;z-index:1;background:#141f1c;color:#fff;font-size:14px;font-weight:700;letter-spacing:0;text-transform:none;border-bottom:1px solid #141f1c}
+#app th,#app td{padding:10px 12px;text-align:left;vertical-align:middle;border-bottom:1px solid #dce2de;font-size:14px;line-height:1.5;color:#0f1f1a}
+#app tbody tr:nth-child(even){background:#f2f5f3}
+#app tbody tr:nth-child(odd){background:#fff}
+#app tbody tr:hover{background:#eaf5ed}
+#app tbody tr:last-child td{border-bottom:0}
+#app .tab-filter{margin:0 0 1rem;padding:.75rem 1rem;border:1px solid var(--border);border-radius:8px;background:#fff;box-shadow:none}
+#app .tab-filter label{display:flex;align-items:center;gap:.75rem;color:#0f1f1a;font-size:14px;font-weight:600}
+#app .metric-grid{gap:1rem;margin:1rem 0}
+#app .metric-grid>div{min-height:105px;padding:1rem;border:1px solid #dce2de;border-top:3px solid var(--tab,#3cb85c);border-radius:10px;background:#fff;box-shadow:0 1px 2px #0f1f1a12}
+#app .metric-grid strong{color:#0f1f1a;font-size:2rem}
+#app .secondary{background:#141f1c!important;border-color:#141f1c!important;color:#fff!important}
+#app .danger{background:#141f1c!important;border-color:#141f1c!important;color:#fff!important}
+#app .danger:hover:not(:disabled){background:#24362f!important}
+#app .camera-map button,#app .camera-title,#app .camera-focus{background:#141f1c;color:#fff;border-color:#141f1c}
+#app .camera-map button:hover,#app .camera-title:hover,#app .camera-focus:hover{background:#24362f;color:#fff}
+#app .camera-card{min-height:300px;background:#fff;color:#0f1f1a;border:1px solid #d0d7d3;box-shadow:0 1px 2px #0f1f1a12}
+#app .camera-card p,#app .camera-card time{color:#263b31}
+#app .camera-card .camera-group{background:#f2f5f3;color:#0f1f1a}
+#app .cctv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem}
+#app .camera-frame{min-width:0}
+#app .attendance-cards{gap:1rem}
+#app .attendance-cards article{min-height:96px;margin:0;background:#fff;color:#0f1f1a;border:1px solid #d0d7d3}
+#app .attendance-cards small{color:#43564b}
+#app .attendance-avatar{width:2.5rem;height:2.5rem;background:#f2f5f3;color:#0f1f1a}
+#app[data-view="Start Exam"] .attendance-cards article{grid-template-columns:auto minmax(0,1fr) 48px}
+#app[data-view="Start Exam"] .attendance-cards article>button{width:48px;min-width:48px;min-height:48px;padding:0;background:#141f1c;color:#fff;font-size:1.3rem;font-weight:800}
+#app[data-view="Start Exam"] .attendance-cards article>button:hover:not(:disabled){background:#25372f;color:#fff}
+#app .assignment-bar{position:sticky;bottom:0;z-index:12;display:flex;justify-content:flex-end;margin:0;padding:.75rem 0;background:#f3f6f4ed;backdrop-filter:blur(12px);border-top:1px solid #d0d7d3}
+#app .assign-codes{position:static;min-width:260px;min-height:48px;background:var(--primary);border-color:var(--primary);color:#fff;box-shadow:none}
+#app .assign-codes:disabled{background:#e5e9e6!important;border-color:#d7dcd8!important;color:#536159!important}
+#app .assignment-success{padding:.75rem 1rem;border:1px solid #b9dfc2;border-radius:8px;background:#eaf7ed;color:#155c2b;font-weight:700}
+#app .accommodation-panel{display:grid;gap:1rem;background:#fff}
+#app .accommodation-student-picker,#app .accommodation-form-card,#app .device-check{background:#fff;border-color:#d0d7d3;color:#0f1f1a}
+#app .accommodation-form-card h4,#app .accommodation-records h4{color:#0f1f1a}
+#app .accommodation-panel label:not(.device-check){color:#0f1f1a;font-size:14px;font-weight:600}
+#app .device-check:has(:checked){background:#f2f9f3;border-color:#3cb85c;box-shadow:inset 0 0 0 1px #3cb85c}
+#app .accommodation-form-card>button{background:#3cb85c;border-color:#3cb85c;color:#fff}
+#app .empty-state{background:#fff;color:#0f1f1a;border-color:#d0d7d3}
+#app .empty-state h3{color:#0f1f1a}
+#app .empty-state p{color:#43564b}
+#app .empty-mark{background:#e9f6ec;color:#17672f}
+#app .camera-view-controls button{min-height:44px}
+#app .guard-badge{background:#fff8e6;color:#563b00}
+#app .skeleton{color:#43564b;background:#f2f5f3}
+#app .issued-codes table td:last-child{color:#0f1f1a}
+#app .attendance-cards article [data-attendance=ready]{color:#17672f}
+#app .attendance-cards article [data-attendance=absent]{color:#704500}
+#app .attendance-cards article [data-attendance=tested]{color:#43564b}
+.staff-login{min-height:100vh;background:#f3f6f4;color:#0f1f1a}
+body.staff-login>header{padding:1rem 2rem;background:#141f1c;color:#fff;border:0}
+.staff-login main{min-height:calc(100vh - 3.8rem);display:grid;place-content:center;max-width:none;margin:0;padding:1.5rem}
+.staff-login #app{display:grid;grid-template-columns:minmax(0,440px);grid-template-rows:auto auto;gap:.5rem;width:min(100%,440px);min-height:0;margin:auto}
+.staff-login #app>h1{margin:0 0 .75rem;color:#0f1f1a;font-size:1.6rem;letter-spacing:-.02em}
+.staff-login #app form{display:grid;gap:1rem;padding:1.5rem;border:1px solid #d0d7d3;border-radius:12px;background:#fff;box-shadow:0 1px 3px #0f1f1a18}
+.staff-login #app form label{display:grid;gap:.45rem;color:#0f1f1a;font-size:14px;font-weight:600}
+.staff-login #app form input{width:100%;min-height:44px;background:#fff;color:#0f1f1a;border:1px solid #d0d7d3}
+.staff-login #app form button{min-height:44px;background:#3cb85c;color:#fff;border-color:#3cb85c;font-weight:750}
+@media(max-width:1000px){#app .cctv-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){
+ #app{margin-left:0;display:block}
+ .staff-header{min-height:64px;padding:.5rem .8rem}.staff-header h1::before{content:"JAMALS EXAM"}
+ #staff-nav{position:fixed;inset:auto 0 0;width:100%;height:calc(76px + env(safe-area-inset-bottom));min-height:76px;flex-direction:row;padding:.25rem .4rem calc(.25rem + env(safe-area-inset-bottom));overflow-x:auto;overflow-y:hidden;visibility:visible;transform:none;transition:none;background:#141f1c;border-top:1px solid #354450;box-shadow:0 -4px 12px #0f1f1a18;scrollbar-width:none}
+ #staff-nav::-webkit-scrollbar{display:none}#staff-nav .nav-brand{display:none}#staff-nav .nav-scroll,#staff-nav .nav-footer{display:contents}#staff-nav .nav-section{display:contents}#staff-nav .nav-label{display:none}
+ #staff-nav button[data-tab]{display:flex;flex:0 0 76px;flex-direction:column;justify-content:center;gap:.1rem;min-width:76px;min-height:62px;margin:0;padding:.2rem;border-radius:8px;text-align:center;font-size:12px}
+ #staff-nav .nav-icon{flex:0 0 1.55rem;width:1.55rem;height:1.55rem;font-size:.9rem}#staff-nav .nav-title{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:1.1}
+ #app .menu-toggle{display:none}#app>section{padding:1rem .75rem calc(92px + env(safe-area-inset-bottom))}
+ #app .accommodation-student-picker,#app .form-grid,#app .device-checks{grid-template-columns:1fr}
+ #app .form-grid label:has(textarea){grid-column:auto}
+ #app .assignment-bar{bottom:calc(76px + env(safe-area-inset-bottom));margin-bottom:0}
+ #app .cctv-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){#app .cctv-grid{grid-template-columns:1fr}#app .attendance-cards{grid-template-columns:1fr}}

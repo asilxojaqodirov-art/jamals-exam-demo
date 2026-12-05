@@ -161,35 +161,36 @@ function shell() {
   element('span','J',brand).className='brand-mark';
   const brandCopy=element('div',null,brand);brandCopy.className='brand-copy';
   element('strong','JAMALS',brandCopy);element('span','EXAM CONSOLE',brandCopy);
+  const navScroll=element('div',null,navigation);navScroll.className='nav-scroll';
   const sections=[
     {label:'WORKSPACE',tabs:['Dashboard']},
     {label:'EXAM OPERATIONS',tabs:['Start Exam','Schedules','Live Monitoring']},
     {label:'INSIGHTS',tabs:['Results','Rankings','Logs']},
     {label:'PEOPLE',tabs:['Students/Bans','Teachers','Accommodations','Users','Data Management']},
-    {label:'LIBRARY & SETUP',tabs:['Question Bank','Snapshots','Settings']},
+    {label:'LIBRARY & SETUP',tabs:['Question Bank','Snapshots']},
   ];
   const glyphs={'Dashboard':'⌂','Start Exam':'▶','Schedules':'▦','Live Monitoring':'◉','Results':'↗','Rankings':'♛',
     'Logs':'≋','Students/Bans':'♙','Teachers':'♧','Accommodations':'♡','Users':'♧','Data Management':'⌘',
     'Question Bank':'▤','Snapshots':'▧','Settings':'⚙'};
-  for (const section of sections) {
-    const group=element('div',null,navigation);group.className='nav-section';
-    element('span',section.label,group).className='nav-label';
-    for(const tab of section.tabs){
-    const button = element('button',null,group);
-    button.dataset.tab=tab;
+  const addTab=(tab,parent)=>{
+    const button=element('button',null,parent);button.dataset.tab=tab;
     const icon=element('span',glyphs[tab],button);icon.className='nav-icon';icon.setAttribute('aria-hidden','true');
     element('span',tab,button).className='nav-title';
-    button.onclick = () => {
+    button.onclick=()=>{
       openMenu(false,app.classList.contains('menu-open'));
-      clearTimeout(tabTimer);
-      loadController?.abort();
-      renderId=++renderSequence;
-      for(const item of navigation.querySelectorAll('[data-tab]')) item.removeAttribute('aria-busy');
-      button.setAttribute('aria-busy','true');
-      tabTimer=setTimeout(()=>show(tab),150);
+      clearTimeout(tabTimer);loadController?.abort();renderId=++renderSequence;
+      for(const item of navigation.querySelectorAll('[data-tab]'))item.removeAttribute('aria-busy');
+      button.setAttribute('aria-busy','true');tabTimer=setTimeout(()=>show(tab),150);
     };
-    }
+    return button;
+  };
+  for (const section of sections) {
+    const group=element('div',null,navScroll);group.className='nav-section';
+    element('span',section.label,group).className='nav-label';
+    for(const tab of section.tabs)addTab(tab,group);
   }
+  const navFooter=element('div',null,navigation);navFooter.className='nav-footer';
+  addTab('Settings',navFooter);
   panel = element('section', null, app);
   selectedGroup = '';
   tabGroups.clear();
@@ -495,13 +496,14 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
   const count=element('p',null,setup);
   count.setAttribute('role','status');
   const assignment=element('section',null,body);
+  const assignmentBar=element('div',null,body);assignmentBar.className='assignment-bar';
   const tested=new Set();
   function checked(){
     const id=examField.value;
     if(!ready.has(id)) ready.set(id,new Set());
     return ready.get(id);
   }
-  const issue=role==='Admin' && action('Assign codes to Ready students',setup,async()=>{
+  const issue=role==='Admin' && action('Assign codes to Ready students',assignmentBar,async()=>{
     const exam=executionId();
     const students=[...checked()].filter(id=>!tested.has(id));
     const codes=await staffRpc('issue_attendance',{p_exam:exam,p_group:group.id,p_students:students});
@@ -509,6 +511,8 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     assignment.replaceChildren();
     element('h3','Assigned codes',assignment);
     assignment.classList.add('issued-codes');
+    const notice=element('p',codes.length===1?'Code assigned to '+codes[0].student_name+': '+codes[0].code:codes.length+' exam codes assigned. The codes are listed below.',assignment);
+    notice.className='assignment-success';notice.setAttribute('role','status');
     rows(assignment,['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code]));
     action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
     setTimeout(render,0);
