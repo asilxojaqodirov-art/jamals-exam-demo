@@ -7,12 +7,12 @@ import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.j
 import { borderline, online } from './rules.js';
 
 const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','Rankings','Teachers',
-  'Students/Bans','Users','Question Bank','Snapshots','Logs','Settings'];
+  'Students/Bans','Accommodations','Users','Question Bank','Snapshots','Logs','Settings'];
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
 const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required,camera_exempt,mic_exempt';
-let session, role, panel, interval, renderId = 0, refreshPromise;
+let session, role, panel, interval, renderId = 0, refreshPromise, requestBadgeTimer;
 const SESSION_KEY='jamals_staff_refresh_session_v1';
 function storeSession(value){
   session={...value,expires_at:Number(value.expires_at)||Math.floor(Date.now()/1000+(Number(value.expires_in)||3600))};
@@ -127,6 +127,7 @@ function shell() {
   action('Sign out', header, async () => {
     const options = authorized();
     clearSession();
+    clearInterval(requestBadgeTimer);requestBadgeTimer=undefined;
     login();
     await request('/auth/v1/logout', { method:'POST', ...options });
   });
@@ -366,7 +367,35 @@ async function settings(body,staffRpc=globalRpc,table=globalTable) {
   } else {
     element('p','No scheduled exams.',lifecycle);
   }
+}
+
+async function showDeviceAccommodations(body,staffRpc){
+  if(role!=='Admin'){element('p','Device exceptions and requests are managed by administrators.',body);return;}
   await accommodations(body,staffRpc,{element,action,rows});
+  const section=element('article',null,body);
+  element('h3','Student requests',section);
+  element('p','Requests are checked automatically; approving applies to the current attempt and future attempts.',section);
+  const list=element('div',null,section);list.setAttribute('aria-live','polite');
+  const tabButton=app.querySelector('[data-tab="Accommodations"]');
+  const refresh=async()=>{
+    const requests=await staffRpc('device_exception_requests',{p_action:'list'});
+    const pending=Array.isArray(requests)?requests:[];
+    tabButton.textContent='Accommodations'+(pending.length?' · '+pending.length:'');
+    list.replaceChildren();
+    if(!pending.length){element('p','No pending device requests.',list);return;}
+    for(const item of pending){
+      const card=element('article',null,list);
+      element('strong',item.student_name+' · '+item.group_name,card);
+      element('p','Requested: '+[item.camera?'No camera':'',item.mic?'No microphone':''].filter(Boolean).join(' and '),card);
+      element('p','Student reason: '+item.student_reason+' — '+item.student_note,card);
+      element('p',new Date(item.created_at).toLocaleString('en-GB',{timeZone:'Asia/Tashkent'}),card);
+      const row=element('div',null,card);row.className='row';
+      action('Approve request',row,async()=>{await staffRpc('device_exception_requests',{p_action:'approve',p_request:item.id,p_note:item.student_note});await refresh();});
+      action('Deny request',row,async()=>{await staffRpc('device_exception_requests',{p_action:'deny',p_request:item.id});await refresh();});
+    }
+  };
+  await refresh();
+  interval=setInterval(()=>refresh().catch(()=>{}),15000);
 }
 
 async function showSnapshots(body,table=globalTable) {
@@ -511,7 +540,20 @@ function openSchedules(exam='',group='') {
   schedulesExam=exam;schedulesGroup=group;
   return show('Schedules');
 }
+function startRequestNotifications(){
+  if(role!=='Admin'||requestBadgeTimer)return;
+  const update=async()=>{
+    try{
+      const requests=await globalRpc('device_exception_requests',{p_action:'list'});
+      const tab=app.querySelector('[data-tab="Accommodations"]');
+      if(tab)tab.textContent='Accommodations'+(requests?.length?' · '+requests.length:'');
+    }catch{/* transient network/auth errors are retried next poll */}
+  };
+  update();requestBadgeTimer=setInterval(update,15000);
+}
+
 async function show(tab) {
+  startRequestNotifications();
   clearTimeout(tabTimer);
   loadController?.abort();
   alert.textContent='';
@@ -850,6 +892,8 @@ async function show(tab) {
         }
         return [s.student_name,s.group_name,s.level,s.teacher_name,s.banned ? 'BANNED · '+s.ban_reason : 'Active',control];
       }));
+    } else if (tab === 'Accommodations') {
+      await showDeviceAccommodations(body,staffRpc);
     } else if (tab === 'Users') {
       if (role === 'Admin') await users(body,catalog.groups,staffRpc,{element,action,rows});
       else element('p','Users is available to administrators.',body);

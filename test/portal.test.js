@@ -102,6 +102,21 @@ test('attempt lookup searches names and code suffixes without revealing codes', 
   assert.equal(sectionScore(60,30),'60% (18/30)');
 });
 
+test('student device requests can be submitted, reviewed, and reflected live',async()=>{
+  const student=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  const admin=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
+  const migration=await readFile(new URL('../staging/device-exception-requests.sql',import.meta.url),'utf8');
+  assert.match(student,/Request an exception/);
+  assert.match(student,/p_action:'request'/);
+  assert.match(student,/p_action:'status'/);
+  assert.match(student,/setInterval\(check,7000\)/);
+  assert.match(admin,/Student requests/);
+  assert.match(admin,/Approve request/);
+  assert.match(admin,/startRequestNotifications/);
+  assert.match(migration,/DEVICE_EXCEPTION_REQUEST_APPROVED/);
+  assert.match(migration,/status='pending'/);
+});
+
 test('device exceptions are explicitly Admin-approved and tracked through claim',async()=>{
   const student=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
   const admin=await readFile(new URL('../admin/management.js',import.meta.url),'utf8');

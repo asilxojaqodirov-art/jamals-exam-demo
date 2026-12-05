@@ -10,7 +10,7 @@ import { examTools, videoFor, capture } from './tools.js';
 const app = document.querySelector('#app');
 const error = document.querySelector('#error');
 const fail = () => { error.textContent = 'Xatolik yuz berdi, proktorga murojaat qiling'; };
-let attempt, heartbeat, selfies, camera, screen, stage, clock;
+let attempt, heartbeat, selfies, camera, screen, stage, clock, requestPoll;
 let permissionsActive = false;
 const streams = {};
 let handleDevices = () => {};
@@ -36,6 +36,7 @@ checkForUpdates();setInterval(checkForUpdates,60000);
 
 function page(title, html) {
   clearInterval(clock);
+  clearInterval(requestPoll);
   error.textContent = '';
   app.innerHTML = '<h1></h1><div class="panel">' + html + '</div>';
   app.querySelector('h1').textContent = title;
@@ -269,6 +270,37 @@ function cameraCheck(resume) {
       update();
     });
   }
+  const requestBox=document.createElement('details');
+  requestBox.className='device-request';
+  requestBox.innerHTML='<summary>Missing a camera or microphone? Request an exception</summary><div class="row"><label><input type="checkbox" name="camera"> Request no-camera exception</label><label><input type="checkbox" name="mic"> Request no-microphone exception</label></div><label>Reason <select name="reason"><option value="">Choose a reason</option><option>Medical</option><option>Learning support</option><option>Other</option></select></label><label>Explain your request <textarea name="note" maxlength="400" required></textarea></label><button type="button">Send request to Admin</button><p role="status"></p>';
+  app.querySelector('.panel').append(requestBox);
+  const requestButton=requestBox.querySelector('button');
+  const requestMessage=requestBox.querySelector('[role=status]');
+  requestButton.onclick=async()=>{
+    const cameraRequested=requestBox.querySelector('[name=camera]').checked;
+    const micRequested=requestBox.querySelector('[name=mic]').checked;
+    const reason=requestBox.querySelector('[name=reason]').value;
+    const note=requestBox.querySelector('[name=note]').value.trim();
+    if((!cameraRequested&&!micRequested)||!reason||!note){requestMessage.textContent='Select at least one device, a reason, and explain the request.';return;}
+    requestButton.disabled=true;
+    try{
+      await call('device_exception_requests',{p_action:'request',p_camera:cameraRequested,p_mic:micRequested,p_reason:reason,p_note:note});
+      requestMessage.textContent='Request sent. You can start as soon as an Admin approves it.';
+      const check=async()=>{
+        try{
+          const state=await call('device_exception_requests',{p_action:'status'});
+          if(state.status==='approved'){
+            attempt.camera_exempt=state.camera_exempt;attempt.mic_exempt=state.mic_exempt;
+            requestMessage.textContent='Approved. Your device list is updated; press Start when ready.';update();clearInterval(requestPoll);
+          }else if(state.status==='denied'){
+            requestMessage.textContent='Request not approved. Please connect a device or contact your Admin.';clearInterval(requestPoll);
+          }else requestMessage.textContent='Request pending Admin review…';
+        }catch{/* Remain pending and retry shortly. */}
+      };
+      await check();requestPoll=setInterval(check,7000);
+    }catch{requestMessage.textContent='Could not send the request. Check the connection and retry.';}
+    finally{requestButton.disabled=false;}
+  };
   let starting = false;
   function update() {
     const missing = missingDevices(streams);
@@ -374,11 +406,13 @@ async function question(position) {
   }
   const q = await call('question', { p_position: positionForRpc(position) });
   if (!permissionsActive) return;
-  page(moduleLabel(module), '<p id="timer"></p><p id="position" class="muted"></p><p id="passage"></p><h2></h2><div class="stack" id="options"></div><div class="row"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
+  page(moduleLabel(module), '<p id="timer"></p><p id="position" class="muted"></p><p id="passage"></p><h2></h2><div class="stack" id="options"></div><p id="sync-status" role="status" class="muted"></p><div class="row"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
   app.querySelector('#passage').textContent = q.passage ?? '';
   app.querySelector('h2').textContent = q.prompt;
   const options = app.querySelector('#options');
+  const syncStatus=app.querySelector('#sync-status');
+  syncStatus.textContent=q.selected==null?'Choose an answer.':'Answer saved on the server.';
   q.options.forEach((option, index) => {
     const button = document.createElement('button');
     button.textContent = 'ABCD'[index] + '. ' + option;
@@ -388,11 +422,14 @@ async function question(position) {
       const state = buttons.map(button => button.disabled);
       buttons.forEach(button => { button.disabled = true; });
       error.textContent = '';
+      syncStatus.textContent='Saving answer to the server…';
       try {
         if (!permissionsActive || guard.paused) return;
-        await call('answer', { p_position: positionForRpc(position), p_selected: index });
+        const payload={p_position:positionForRpc(position),p_selected:index};
+        try{await call('answer',payload);}catch{await new Promise(resolve=>setTimeout(resolve,500));await call('answer',payload);}
         for (const sibling of options.children) sibling.setAttribute('aria-pressed', String(sibling === button));
-      } catch { fail(); }
+        syncStatus.textContent='Answer saved on the server.';
+      } catch { syncStatus.textContent='Answer not saved. Check the connection and select your answer again.';fail(); }
       finally {
         buttons.forEach((button, i) => { button.disabled = state[i]; });
         const advanceButton = app.querySelector('#advance');
