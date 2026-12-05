@@ -58,6 +58,10 @@ begin
     delete from public.jamals_teacher_groups where teacher_id=any(chosen);
     delete from public.jamals_staff_groups where user_id=any(chosen);
     update public.jamals_groups set teacher_id=null where teacher_id=any(chosen);
+    update public.jamals_exam_schedules set updated_by=null where updated_by=any(chosen);
+    update public.jamals_accommodation_notes set updated_by=null where updated_by=any(chosen);
+    update public.jamals_device_exemption_notes set updated_by=null where updated_by=any(chosen);
+    update public.jamals_device_exception_requests set reviewed_by=null where reviewed_by=any(chosen);
     delete from public.jamals_staff where user_id=any(chosen);
     delete from auth.users where id=any(chosen) and id<>auth.uid()
       and lower(coalesce(email,''))<>protected_email;

@@ -12,5 +12,7 @@ test('data management exposes bulk choices and hard-protects the owner account s
   assert.match(sql,/admin@jamals-exam\.com/);
   assert.match(sql,/s\.user_id=auth\.uid\(\)/);
   assert.match(sql,/The signed-in or protected Admin account cannot be deleted/);
+  assert.match(sql,/update public\.jamals_exam_schedules set updated_by=null/);
+  assert.match(sql,/update public\.jamals_device_exception_requests set reviewed_by=null/);
   assert.match(sql,/public\.jamals_role\(\) is distinct from 'Admin'/);
 });
