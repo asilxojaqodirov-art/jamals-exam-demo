@@ -1,0 +1,29 @@
+name: Publish verified staging Windows release
+on:
+  push:
+    branches: [manager-demo-clean]
+    paths: [.github/workflows/publish-staging-release.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify the existing Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api /repos/${{ github.repository }}/actions/artifacts/15923728908/zip > JAMALS-Exam-Staging-a505cbd-Windows.zip
+          echo 'f6de56cd9310a00254aa1127f1433217143d03f043eb7ba2b550b244e43cedc4  JAMALS-Exam-Staging-a505cbd-Windows.zip' | sha256sum -c -
+          unzip -q JAMALS-Exam-Staging-a505cbd-Windows.zip -d package
+          cp 'package/windows-native/src-tauri/target/release/bundle/nsis/JAMALS EXAM PORTAL_1.0.0_x64-setup.exe' JAMALS-Exam-Staging-a505cbd-Setup.exe
+          echo '42d21a463dc9e0ee05a9d1dd7a4cc41a7037158b8bbac5cbc6c3ed7491f3963b  JAMALS-Exam-Staging-a505cbd-Setup.exe' | sha256sum -c -
+          sha256sum JAMALS-Exam-Staging-a505cbd-Setup.exe JAMALS-Exam-Staging-a505cbd-Windows.zip > SHA256SUMS.txt
+      - name: Attach verified assets and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload staging-2026-12-05-a505cbd --repo '${{ github.repository }}' JAMALS-Exam-Staging-a505cbd-Setup.exe JAMALS-Exam-Staging-a505cbd-Windows.zip SHA256SUMS.txt --clobber
+          gh release edit staging-2026-12-05-a505cbd --repo '${{ github.repository }}' --draft=false --prerelease --latest=false
