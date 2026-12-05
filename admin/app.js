@@ -12,7 +12,26 @@ const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
 const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required';
-let session, role, panel, interval, renderId = 0;
+let session, role, panel, interval, renderId = 0, refreshPromise;
+const SESSION_KEY='jamals_staff_refresh_session_v1';
+function storeSession(value){
+  session={...value,expires_at:Number(value.expires_at)||Math.floor(Date.now()/1000+(Number(value.expires_in)||3600))};
+  if(value.refresh_token)sessionStorage.setItem(SESSION_KEY,JSON.stringify({refresh_token:value.refresh_token}));
+}
+function clearSession(){session=undefined;sessionStorage.removeItem(SESSION_KEY);}
+async function refreshStaffSession(){
+  if(refreshPromise)return refreshPromise;
+  if(!session?.refresh_token)throw new Error('Staff session expired');
+  refreshPromise=(async()=>{
+    const next=await request('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:session.refresh_token}});
+    storeSession(next);return session;
+  })().finally(()=>{refreshPromise=undefined;});
+  return refreshPromise;
+}
+async function ensureFreshSession(){
+  if(!session?.access_token)throw new Error('Staff sign in required');
+  if(session.expires_at*1000-Date.now()<120000)await refreshStaffSession();
+}
 let catalog, selectedGroup, monitorWall, allLiveGroups = true, allTeacherResults = true;
 let renderSequence=0, committedId=0, resumePolling;
 let loadController, tabTimer, schedulesExam='', schedulesGroup='';
@@ -39,6 +58,7 @@ function action(label, parent, run) {
 }
 const authorized = () => ({ bearer: session.access_token });
 const table = async (name,query,options={}) => {
+  await ensureFreshSession();
   const start=performance.now();
   try {return await request('/rest/v1/jamals_'+name+'?'+query,{...authorized(),...options});}
   finally {
@@ -47,6 +67,7 @@ const table = async (name,query,options={}) => {
   }
 };
 const staffRpc = async (name, params, options={}) => {
+  await ensureFreshSession();
   const started=performance.now();
   try {return await rpc(name,params,{...authorized(),...options});}
   finally {
@@ -55,6 +76,21 @@ const staffRpc = async (name, params, options={}) => {
   }
 };
 
+async function restoreSession(){
+  try{
+    const saved=JSON.parse(sessionStorage.getItem(SESSION_KEY)||'null');
+    if(!saved?.refresh_token)return false;
+    session={refresh_token:saved.refresh_token};
+    await refreshStaffSession();
+    role=await staffRpc('role');
+    if(!roles.includes(role))throw new Error('Role not allowed');
+    shell();
+    return true;
+  }catch{
+    clearSession();
+    return false;
+  }
+}
 function login() {
   document.body.classList.remove('staff');
   monitorWall?.stop();
@@ -69,14 +105,14 @@ function login() {
     button.disabled = true;
     alert.textContent = '';
     try {
-      session = await request('/auth/v1/token?grant_type=password', {
+      storeSession(await request('/auth/v1/token?grant_type=password', {
         method:'POST', body:Object.fromEntries(new FormData(form)),
-      });
+      }));
       role = await staffRpc('role');
       if (!roles.includes(role)) throw new Error('Role not allowed');
       shell();
     } catch {
-      session = undefined;
+      clearSession();
       alert.textContent = message;
     } finally { button.disabled = false; }
   };
@@ -90,7 +126,7 @@ function shell() {
   element('span',role,header);
   action('Sign out', header, async () => {
     const options = authorized();
-    session = undefined;
+    clearSession();
     login();
     await request('/auth/v1/logout', { method:'POST', ...options });
   });
@@ -539,7 +575,7 @@ async function show(tab) {
       const grid = element('div');
       grid.className = 'cctv-grid';
       const observer = isLive ? (await import('./live.js')).wall(
-        attemptId=>request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}}),
+        async attemptId=>{await ensureFreshSession();return request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}});},
         widgets
       ) : undefined;
       nextWall=observer;
@@ -848,4 +884,4 @@ async function show(tab) {
     } else nextWall?.stop();
   }
 }
-login();
+restoreSession().then(restored=>{if(!restored)login();});

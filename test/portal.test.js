@@ -77,6 +77,13 @@ test('screen check rejects whole-monitor capture and stops the track', async () 
   await assert.rejects(acquireDevice('Screen',media));
   assert(stopped);
 });
+test('staff login survives reload with rotated refresh tokens', async () => {
+  const source=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
+  assert.match(source,/sessionStorage\.setItem\(SESSION_KEY/);
+  assert.match(source,/grant_type=refresh_token/);
+  assert.match(source,/async function restoreSession/);
+  assert.match(source,/await ensureFreshSession\(\)/);
+});
 test('student login requires claim for every code', async () => {
   const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
   assert.match(source,/await rpc\('claim', \{ p_code \}\)/);
