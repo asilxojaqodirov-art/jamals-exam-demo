@@ -12,7 +12,7 @@ begin
  if not found or not public.jamals_managed_exam(a.exam_id) then raise exception 'Invalid session'; end if;
  if a.status='in_progress' then
   if p_action in ('warning','pause') then
-   if p_reason is null or p_reason not in ('FACE_CHECK_MISSING','MULTIPLE_FACES','FACE_CHECK_UNAVAILABLE','TAB_SWITCH','ALT_F4','QUIT_ATTEMPT','APP_SWITCH','BLOCKED_SHORTCUT') or p_event is null then raise exception 'Invalid guard event'; end if;
+   if p_reason is null or p_reason not in ('FACE_CHECK_MISSING','MULTIPLE_FACES','SCREEN_RECORDING_DETECTED','FACE_CHECK_UNAVAILABLE','TAB_SWITCH','ALT_F4','QUIT_ATTEMPT','APP_SWITCH','BLOCKED_SHORTCUT') or p_event is null then raise exception 'Invalid guard event'; end if;
    if p_action='warning' and not exists(select 1 from public.jamals_audit where attempt_id=a.id and action='GUARD_WARNING' and new_scores->>'event'=p_event::text) then
     -- Count warnings separately from the grading/disqualification counter.
     insert into public.jamals_audit(action,attempt_id,reason,new_scores) values('GUARD_WARNING',a.id,p_reason,jsonb_build_object('event',p_event));

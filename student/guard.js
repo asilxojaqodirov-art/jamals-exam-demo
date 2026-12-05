@@ -1,13 +1,13 @@
 import { FaceDetector, FilesetResolver } from './vision.mjs';
 
 import { faceWarning } from './guard-policy.js';
-const messages={FACE_CHECK_MISSING:'Face not detected - show your face',MULTIPLE_FACES:'Multiple faces detected',
+const messages={FACE_CHECK_MISSING:'Face not detected - show your face',MULTIPLE_FACES_OK_CLASSROOM:'Multiple faces present in classroom',SCREEN_RECORDING_DETECTED:'Screen recording detected',
  FACE_CHECK_UNAVAILABLE:'Face check unavailable - ask your proctor',TAB_SWITCH:'You switched tabs',
  ALT_F4:'You cannot quit exam with Alt+F4 - use Finish or ask proctor',QUIT_ATTEMPT:'Closing abandons this exam',
  APP_SWITCH:'Return to the exam window',BLOCKED_SHORTCUT:'That shortcut is disabled during the exam'};
 export function examGuard({active,sessionActive,video,report,abort,resumed}) {
  let detector,initializing,stopped=false,timer,busy=false,healthyAt=performance.now(),multipleAt,
-  episode,warningReason='',paused=false,state={},lastWarning=0;
+  episode,warningReason='',paused=false,state={},lastWarning=0,recordingTimer,recordingEvent;
  const banner=document.createElement('aside');banner.id='guard-banner';banner.hidden=true;banner.setAttribute('role','alert');document.body.append(banner);
  const overlay=document.createElement('section');overlay.id='guard-pause';overlay.hidden=true;
  overlay.innerHTML='<h1>Exam paused</h1><p></p><button>Re-check face and resume</button><small></small>';
@@ -35,10 +35,10 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
   try{
    const faces=await count(),now=performance.now();
    if(stopped||!active())return;
-   if(faces===1){healthyAt=now;multipleAt=undefined;episode=undefined;await report('face_ok');if(!paused)display('');return;}
+   if(faces>=1){healthyAt=now;multipleAt=undefined;episode=undefined;await report('face_ok');if(!paused)display('');if(faces>1)console.info('MULTIPLE_FACES_OK_CLASSROOM',{count:faces});return;}
    await report('face_bad');
-   if(faces>1)multipleAt??=now;else multipleAt=undefined;
-   const check=faceWarning(faces,faces===0?now-healthyAt:now-multipleAt);
+   multipleAt=undefined;
+   const check=faceWarning(faces,now-healthyAt);
    if(check.warn&&episode?.reason!==check.reason){episode={reason:check.reason,id:crypto.randomUUID()};await event(check.reason,false,episode.id);}
    if(check.pause&&!paused){hold(check.reason);state=await report('pause',check.reason,episode?.id??crypto.randomUUID());hold(check.reason);}
   }catch{
@@ -48,7 +48,7 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
  overlay.querySelector('button').onclick=async()=>{
   const button=overlay.querySelector('button');button.disabled=true;
   try{
-   if(document.hidden||!document.hasFocus()||await count()!==1)throw Error('Return to the exam and show one face.');
+   if(document.hidden||!document.hasFocus()||await count()<1)throw Error('Return to the exam and show one face.');
    await report('face_ok');state=await report('resume');
    if(state.paused)throw Error('Ask your proctor to review and release the pause.');
    paused=false;overlay.hidden=true;display('');healthyAt=performance.now();await resumed(state);
@@ -69,7 +69,13 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
  },true);
  const unload=()=>{if(sessionActive())abort('window_close',true).catch(()=>{});};
  window.addEventListener('beforeunload',unload);window.addEventListener('pagehide',unload);
- return {get paused(){return paused;},init,async check(){return await count()===1;},event,
+ function recording(isActive){
+  clearTimeout(recordingTimer);
+  if(!isActive){recordingEvent=undefined;return;}
+  if(!recordingEvent){recordingEvent=crypto.randomUUID();event('SCREEN_RECORDING_DETECTED',false,recordingEvent);}
+  recordingTimer=setTimeout(()=>{if(!paused&&active()){hold('SCREEN_RECORDING_DETECTED');report('pause','SCREEN_RECORDING_DETECTED',recordingEvent).then(result=>{state=result;hold('SCREEN_RECORDING_DETECTED');}).catch(()=>{});}},10000);
+ }
+ return {get paused(){return paused;},init,async check(){return await count()>=1;},event,recording,
   start(){stopped=false;healthyAt=performance.now();clearInterval(timer);timer=setInterval(scan,5000);scan();},
   stop(){stopped=true;clearInterval(timer);paused=false;overlay.hidden=true;display('');detector?.close();}};
 }
