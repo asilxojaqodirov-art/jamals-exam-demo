@@ -445,7 +445,7 @@ body.staff-login>header{max-width:none;margin:0;padding:1.1rem 2rem;background:#
 }
 
 /* Token layer v2: fixed shell, scrollable middle nav, pinned settings + action bars. */
-:root{--surface:#fff;--on-surface:#0f1f1a;--sidebar:#141f1c;--primary:#3cb85c;--border:#d0d7d3;--row-alt:#f2f5f3;color-scheme:light;background:#f3f6f4;color:var(--on-surface)}
+:root{--surface:#fff;--on-surface:#0f1f1a;--ink:#0f1f1a;--muted:#43564b;--canvas:#f3f6f4;--paper:#fff;--line:#d0d7d3;--sidebar:#141f1c;--primary:#3cb85c;--border:#d0d7d3;--row-alt:#f2f5f3;color-scheme:light;background:#f3f6f4;color:var(--on-surface)}
 body.staff{padding:0;background:#f3f6f4;color:var(--on-surface)}
 body.staff>header{display:none}
 .staff main{width:100%;max-width:none;min-height:100vh;margin:0;padding:0;overflow:visible}
@@ -488,6 +488,9 @@ body.staff>header{display:none}
 #app article{margin:.5rem 0;padding:1rem}
 #app p,#app dt,#app dd,#app label{color:var(--on-surface)}
 #app .muted,#app small{color:#43564b}
+#app summary,#app details>summary{display:flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid #b9c8bf;border-radius:8px;background:#edf4ef;color:#0f1f1a!important;font-weight:700;line-height:1.4;cursor:pointer}
+#app summary:hover{background:#e0eee4;border-color:#8aab95}
+#app summary:focus-visible{outline:3px solid #3cb85c66;outline-offset:2px}
 #app .row,#app .grid{gap:1rem}
 #app .scroll{max-width:100%;overflow:auto;border:1px solid var(--border);border-radius:8px;background:#fff;box-shadow:none}
 #app table{width:100%;min-width:0;border-collapse:collapse;background:#fff;color:var(--on-surface)}
