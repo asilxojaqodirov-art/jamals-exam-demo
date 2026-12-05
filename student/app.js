@@ -53,7 +53,9 @@ function bind(selector, action) {
 const call = (name, body, options) => rpc(name, { p_token: attempt.token, ...body }, options);
 const edge = (name, body) => request('/functions/v1/'+name,{method:'POST',body:{token:attempt.token,...body}});
 const upload = (kind, image) => edge('jamals-evidence',{kind,image});
-const deviceState = (state, missing = missingDevices(streams)) =>
+const exemptionMask=()=>((attempt?.camera_exempt?deviceBits.Camera:0)|(attempt?.mic_exempt?deviceBits.Mic:0));
+const requiredMissing=()=>missingDevices(streams)&~exemptionMask();
+const deviceState = (state, missing = requiredMissing()) =>
   call('foundation_devices', { p_state: state, p_missing: missing });
 const guard=examGuard({active:()=>permissionsActive&&stage!=='complete',sessionActive:()=>!!attempt?.token&&stage!=='complete',video:()=>camera,
  report:(action,reason=null,event=null)=>call('guard',{p_action:action,p_reason:reason,p_event:event}),
@@ -100,6 +102,11 @@ function welcome() {
     const value = document.createElement('dd');
     value.textContent = attempt[key] ?? '—';
     list.append(label,value);
+  }
+  if(attempt.camera_exempt||attempt.mic_exempt){
+    const note=document.createElement('p');note.className='muted';
+    note.textContent='Admin-approved device exceptions: '+[attempt.camera_exempt?'camera (no camera attendance selfie or face checks)':'',attempt.mic_exempt?'microphone (no audio monitoring)':''].filter(Boolean).join('; ')+'.';
+    list.after(note);
   }
   bind('button', instructions);
 }
@@ -157,6 +164,8 @@ async function uploadFrame(kind,video) {
   throw new Error('Capture unavailable');
 }
 function evidenceTimers() {
+  clearInterval(selfies);
+  if(attempt?.camera_exempt)return;
   const snapshot = (kind,video) => {
     if (permissionsActive) uploadFrame(kind,video).catch(()=>pauseConnection(true));
   };
@@ -246,11 +255,14 @@ function cameraCheck(resume) {
     status.dataset.device = device;
     const button = document.createElement('button');
     button.id = 'enable-'+device;
-    button.textContent = 'Allow '+device;
+    const exempt=(exemptionMask()&deviceBits[device])!==0;
+    button.textContent = exempt?'Not required (Admin approved)':'Allow '+device;
+    button.disabled=exempt;
     row.append(status, button);
     checks.append(row);
     bind('#'+button.id, async () => {
       try {
+        if(exemptionMask()&deviceBits[device])return;
         const stream = await acquireDevice(device);
         useStream(device,stream);
       } catch { /* The permission row shows the denied state. */ }
@@ -263,27 +275,28 @@ function cameraCheck(resume) {
     for (const node of checks.querySelectorAll('[data-device]')) {
       const bit = deviceBits[node.dataset.device];
       node.textContent = node.dataset.device + ': ' +
-        (missing & bit ? 'NOT GRANTED' : 'GRANTED');
+        ((exemptionMask()&bit)?'EXEMPTED BY ADMIN':missing & bit ? 'NOT GRANTED' : 'GRANTED');
     }
-    start.disabled = starting || !canStart(missing);
-    app.querySelector('#device-error').textContent = !canStart(missing) ? deviceMessage : '';
+    const required=requiredMissing();
+    start.disabled = starting || !canStart(required);
+    app.querySelector('#device-error').textContent = !canStart(required) ? deviceMessage : '';
   }
   handleDevices = update;
   start.onclick = async () => {
-    if (starting || !canStart(missingDevices(streams))) return update();
+    if (starting || !canStart(requiredMissing())) return update();
     starting = true;
     update();
     try {
-      if(!await guard.check()){error.textContent='Show one face to the camera before starting.';starting=false;update();return;}
+      if(!attempt.camera_exempt&&!await guard.check()){error.textContent='Show one face to the camera before starting.';starting=false;update();return;}
       const ready = await deviceState('ready');
       if (ready.result) return renderResult(ready);
       attempt.module_started_at = ready.module_started_at;
-      await uploadFrame('selfie',camera);
+      if(!attempt.camera_exempt)await uploadFrame('selfie',camera);
       const state = await call('resume');
       const position = state.module === attempt.module ? resume ?? 1 : 1;
       attempt.module = state.module;
       attempt.module_started_at = state.module_started_at;
-      if (!canStart(missingDevices(streams))) {
+      if (!canStart(requiredMissing())) {
         permissionsActive = true;
         await monitorDevices();
         return;
@@ -293,7 +306,7 @@ function cameraCheck(resume) {
       liveMedia?.stop();
       liveMedia = publisher(() => edge('livekit-token'),streams,()=>permissionsActive);
       evidenceTimers();
-      guard.start();
+      if(!attempt.camera_exempt)guard.start();
       handleDevices = monitorDevices;
       await question(position);
       await monitorDevices();
@@ -306,7 +319,7 @@ function cameraCheck(resume) {
 }
 let currentPosition = 1;
 async function monitorDevices() {
-  const missingMask = missingDevices(streams) & (micGrace === undefined ? 7 : ~deviceBits.Mic);
+  const missingMask = requiredMissing() & (micGrace === undefined ? 7 : ~deviceBits.Mic);
   if (!permissionsActive || canStart(missingMask)) return;
   permissionsActive = false;
   liveMedia?.stop();

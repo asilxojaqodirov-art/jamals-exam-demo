@@ -11,7 +11,7 @@ const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','
 const app = document.querySelector('#app');
 const alert = document.querySelector('#error');
 const roles = ['Admin','Proctor','Teacher'];
-const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required';
+const attemptFields = 'id,exam_id,student_name,code_label,status,result,reading_pct,writing_pct,math_pct,warnings,last_seen,started_at,extra_minutes,guard_warnings,guard_reason,guard_paused_at,guard_proctor_required,camera_exempt,mic_exempt';
 let session, role, panel, interval, renderId = 0, refreshPromise;
 const SESSION_KEY='jamals_staff_refresh_session_v1';
 function storeSession(value){
@@ -694,6 +694,8 @@ async function show(tab) {
           const category=accommodationReasons[attempt.id];
           const old=(time,seconds)=>!time||Date.now()-Date.parse(time)>seconds*1000;
           widget.status.textContent=[state,...reasons,item?.selfie_flag,
+            attempt.camera_exempt?'CAMERA EXEMPT · NO SELFIE/FACE CHECK':null,
+            attempt.mic_exempt?'MIC EXEMPT · NO AUDIO':null,
             attempt.extra_minutes?('Accommodation +'+attempt.extra_minutes+' min'+(category?' · '+category:'')):null,
             online(attempt)&&old(item?.selfie_at,330)?'Attendance selfie overdue':null].filter(Boolean).join(' · ');
           if (widget.evidenceAt!==item?.updated_at) {

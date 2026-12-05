@@ -102,6 +102,20 @@ test('attempt lookup searches names and code suffixes without revealing codes', 
   assert.equal(sectionScore(60,30),'60% (18/30)');
 });
 
+test('device exceptions are explicitly Admin-approved and tracked through claim',async()=>{
+  const student=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  const admin=await readFile(new URL('../admin/management.js',import.meta.url),'utf8');
+  const migration=await readFile(new URL('../staging/device-exemptions.sql',import.meta.url),'utf8');
+  assert.match(student,/EXEMPTED BY ADMIN/);
+  assert.match(student,/if\(!attempt\.camera_exempt\)guard\.start\(\)/);
+  assert.match(admin,/Save device exception/);
+  assert.match(admin,/Approve exam without camera/);
+  assert.match(admin,/Approve exam without microphone/);
+  assert.match(migration,/Admin required/);
+  assert.match(migration,/camera_exempt/);
+  assert.match(migration,/mic_exempt/);
+});
+
 test('student streams adaptively and retains only periodic attendance selfies',async () => {
   const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
   const live=await readFile(new URL('../student/live.js',import.meta.url),'utf8');
