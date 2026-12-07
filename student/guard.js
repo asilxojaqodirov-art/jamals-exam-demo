@@ -5,7 +5,7 @@ const messages={FACE_CHECK_MISSING:'Face not detected - show your face',MULTIPLE
  FACE_CHECK_UNAVAILABLE:'Face check unavailable - ask your proctor',TAB_SWITCH:'You switched tabs',
  ALT_F4:'You cannot quit exam with Alt+F4 - use Finish or ask proctor',QUIT_ATTEMPT:'Closing abandons this exam',
  APP_SWITCH:'Return to the exam window',BLOCKED_SHORTCUT:'That shortcut is disabled during the exam'};
-export function examGuard({active,sessionActive,video,report,abort,resumed}) {
+export function examGuard({active,sessionActive,video,report,abort,resumed,log=()=>{}}) {
  let detector,initializing,stopped=false,timer,busy=false,healthyAt=performance.now(),multipleAt,
   episode,warningReason='',paused=false,state={},lastWarning=0,recordingTimer,recordingEvent;
  const banner=document.createElement('aside');banner.id='guard-banner';banner.hidden=true;banner.setAttribute('role','alert');document.body.append(banner);
@@ -59,12 +59,12 @@ export function examGuard({active,sessionActive,video,report,abort,resumed}) {
  window.addEventListener('blur',switchAway);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)switchAway();});
  for(const name of ['contextmenu','copy','cut','paste'])document.addEventListener(name,e=>{
-  if(!active())return;e.preventDefault();if(Date.now()-lastWarning>2000){lastWarning=Date.now();event('BLOCKED_SHORTCUT');}
+  if(!active())return;e.preventDefault();if(Date.now()-lastWarning>2000){lastWarning=Date.now();log(name==='contextmenu'?'RIGHT_CLICK_BLOCKED':'COPY_PASTE_BLOCKED',{type:name});event('BLOCKED_SHORTCUT');}
  });
  document.addEventListener('keydown',e=>{
   if(!active())return;
   if(e.key==='F12'||e.key==='PrintScreen'||((e.ctrlKey||e.metaKey)&&['c','v','x','p','u','s'].includes(e.key.toLowerCase()))||(e.ctrlKey&&e.shiftKey&&['I','J','C'].includes(e.key))){
-   e.preventDefault();e.stopImmediatePropagation();if(Date.now()-lastWarning>2000){lastWarning=Date.now();event('BLOCKED_SHORTCUT');}
+   e.preventDefault();e.stopImmediatePropagation();if(Date.now()-lastWarning>2000){lastWarning=Date.now();if((e.ctrlKey||e.metaKey)&&['c','v','x'].includes(e.key.toLowerCase()))log('COPY_PASTE_BLOCKED',{type:'key',key:e.key.toLowerCase()});event('BLOCKED_SHORTCUT');}
   }
  },true);
  const unload=()=>{if(sessionActive())abort('window_close',true).catch(()=>{});};

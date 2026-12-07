@@ -1,5 +1,5 @@
 const nativeOrigins = new Set(['http://tauri.localhost','https://tauri.localhost','tauri://localhost','https://exam.jamals.local']);
-const studentPreview = /^https:\/\/jamals-exam-student-staging(?:-[a-z0-9]+)?-as1ls-projects\.vercel\.app$/;
+const studentPreview = /^https:\/\/jamals-exam-student-staging(?:-[a-z0-9]+)*(?:-as1ls-projects)?\.vercel\.app$/;
 Deno.serve(async request => {
   const site = request.headers.get('Origin');
   if (site && !nativeOrigins.has(site) && !studentPreview.test(site)) return Response.json({ok:false},{status:403});

@@ -5,10 +5,12 @@ import { codePattern, remaining, positionForRpc } from '../student/flow.js';
 import { borderline, online } from '../admin/rules.js';
 import { canStart, missingDevices, acquireDevice } from '../student/devices.js';
 
-test('codes and positions match the student form and staging index', () => {
+test('codes and positions match the student form and staging index', async () => {
   assert(codePattern.test('ABJNPZ29'));
   assert(codePattern.test('39868561'));
   assert(codePattern.test('00010010'));
+  const claimMigration=await readFile(new URL('../staging/numeric-claim-pattern.sql',import.meta.url),'utf8');
+  assert.match(claimMigration,/\^\(\[0-9\]\{8\}\|\[A-HJ-NP-Z2-9\]\{8\}\)\$/);
   for (const code of ['ABJNPZ20','ABINPZ29','ABJNOZ29','ABJNPZ2','ABJNPZ222','1234567A']) assert(!codePattern.test(code));
   assert.equal(positionForRpc(1),0);
   assert.equal(positionForRpc(40),39);
@@ -44,6 +46,11 @@ test('student deployment assets contain no staff paths, grading keys or privileg
     const jwt = source.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+/);
     if (jwt) assert.equal(JSON.parse(Buffer.from(jwt[0].split('.')[1],'base64url')).role,'anon');
   }
+  const evidence=await readFile(new URL('../staging/functions/jamals-evidence/index.ts',import.meta.url),'utf8');
+  assert.match(evidence,/jamals-exam-student-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
+  const livekit=await readFile(new URL('../staging/functions/livekit-token/index.ts',import.meta.url),'utf8');
+  assert.match(livekit,/jamals-exam-student-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
+  assert.match(livekit,/jamals-admin-staging\(\?:-\[a-z0-9\]\+\)\*\(\?:-as1ls-projects\)\?/);
 });
 
 test('camera, mic, and screen must all be active before start', () => {
@@ -70,6 +77,13 @@ test('screen check rejects whole-monitor capture and stops the track', async () 
   await assert.rejects(acquireDevice('Screen',media));
   assert(stopped);
 });
+test('staff login survives reload with rotated refresh tokens', async () => {
+  const source=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
+  assert.match(source,/sessionStorage\.setItem\(SESSION_KEY/);
+  assert.match(source,/grant_type=refresh_token/);
+  assert.match(source,/async function restoreSession/);
+  assert.match(source,/await ensureFreshSession\(\)/);
+});
 test('student login requires claim for every code', async () => {
   const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
   assert.match(source,/await rpc\('claim', \{ p_code \}\)/);
@@ -88,10 +102,59 @@ test('attempt lookup searches names and code suffixes without revealing codes', 
   assert.equal(sectionScore(60,30),'60% (18/30)');
 });
 
-test('student calls the staging Edge endpoints and uses server timers',async () => {
+test('student device requests can be submitted, reviewed, and reflected live',async()=>{
+  const student=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  const admin=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
+  const migration=await readFile(new URL('../staging/device-exception-requests.sql',import.meta.url),'utf8');
+  assert.match(student,/Request an exception/);
+  assert.match(student,/p_action:'request'/);
+  assert.match(student,/p_action:'status'/);
+  assert.match(student,/setInterval\(check,7000\)/);
+  assert.match(admin,/Student requests/);
+  assert.match(admin,/Approve request/);
+  assert.match(admin,/startRequestNotifications/);
+  assert.match(migration,/DEVICE_EXCEPTION_REQUEST_APPROVED/);
+  assert.match(migration,/status='pending'/);
+});
+
+test('device exceptions are explicitly Admin-approved and tracked through claim',async()=>{
+  const student=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  const admin=await readFile(new URL('../admin/management.js',import.meta.url),'utf8');
+  const migration=await readFile(new URL('../staging/device-exemptions.sql',import.meta.url),'utf8');
+  assert.match(student,/EXEMPTED BY ADMIN/);
+  assert.match(student,/if\(!attempt\.camera_exempt\)guard\.start\(\)/);
+  assert.match(admin,/Save device exception/);
+  assert.match(admin,/Allow exam without a camera/);
+  assert.match(admin,/Allow exam without a microphone/);
+  assert.match(migration,/Admin required/);
+  assert.match(migration,/camera_exempt/);
+  assert.match(migration,/mic_exempt/);
+});
+
+test('student streams adaptively and retains only periodic attendance selfies',async () => {
   const source=await readFile(new URL('../student/app.js',import.meta.url),'utf8');
+  const live=await readFile(new URL('../student/live.js',import.meta.url),'utf8');
+  const admin=await readFile(new URL('../admin/app.js',import.meta.url),'utf8');
   assert.match(source,/edge\('livekit-token'\)/);
   assert.match(source,/edge\('jamals-evidence'/);
   assert.match(source,/await call\('advance'\)/);
   assert.match(source,/await call\('submit'\)/);
+  assert.match(source,/setInterval\(\(\) => snapshot\('selfie',camera\), 300000\)/);
+  assert.doesNotMatch(source,/snapshot\('screen'/);
+  assert.match(source,/await uploadFrame\('selfie',camera\)/);
+  assert.match(live,/1_500_000/);
+  assert.match(live,/2_500_000/);
+  assert.match(live,/simulcast:device==='Camera'/);
+  assert.match(admin,/frame\.dataset\.layout='split'/);
+  assert.match(admin,/\['screen','Screen'\]/);
+  assert.match(admin,/Switch to screen/);
+  assert.match(admin,/camera-focus/);
+  assert.match(admin,/Attendance selfie/);
+  assert.doesNotMatch(admin,/Last screen snapshot/);
+  assert.match(source,/version\.json/);
+  assert.match(source,/setInterval\(checkForUpdates,60000\)/);
+  assert.match(source,/button\.disabled = false/);
+  const migration=await readFile(new URL('../staging/early-module-finish.sql',import.meta.url),'utf8');
+  assert.match(migration,/answer all questions before continuing/);
+  assert.match(migration,/answer all questions before submitting/);
 });

@@ -1,6 +1,6 @@
 const natives = new Set(['http://tauri.localhost','https://tauri.localhost','tauri://localhost','https://exam.jamals.local']);
-const student = /^https:\/\/jamals-exam-student-staging(?:-[a-z0-9]+)?(?:-as1ls-projects)?\.vercel\.app$/;
-const staff = /^https:\/\/jamals-admin-staging(?:-[a-z0-9]+)?(?:-as1ls-projects)?\.vercel\.app$/;
+const student = /^https:\/\/jamals-exam-student-staging(?:-[a-z0-9]+)*(?:-as1ls-projects)?\.vercel\.app$/;
+const staff = /^https:\/\/jamals-admin-staging(?:-[a-z0-9]+)*(?:-as1ls-projects)?\.vercel\.app$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const encoder = new TextEncoder();
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
