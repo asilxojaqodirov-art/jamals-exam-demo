@@ -115,7 +115,7 @@ function login() {
   clearTimeout(tabTimer);loadController?.abort();
   renderId=++renderSequence;
   clearInterval(interval);
-  app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" value="admin@jamals-staging.uz" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Login</button></form>';
+  app.innerHTML = '<h1>Staff sign in</h1><form class="panel stack"><label>Email <input name="email" type="email" autocomplete="username" required></label><label>Password <input name="password" type="password" autocomplete="current-password" required></label><button class="primary">Login</button></form>';
   app.querySelector('form').onsubmit = async event => {
     event.preventDefault();
     const form = event.currentTarget;
