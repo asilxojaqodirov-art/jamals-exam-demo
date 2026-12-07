@@ -3,6 +3,7 @@ import { examManager, accommodations, teachersDirectory } from './management.js'
 import { users } from './users.js';
 import { dataManagement } from './data-management.js';
 import { showLogs } from './logs.js';
+import { passRate, sectionAverages, todayAttendance, groupRates, examRates, pendingNames, resultFilter } from './stats.js';
 import { ranking } from './ranking.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
@@ -354,7 +355,59 @@ async function attemptDetails(attempt, exam, parent) {
   parent.replaceChildren(detail);
 }
 
-function groupProgress(parent, groups, rankings) {
+function barList(parent, title, items, empty='No graded attempts yet.') {
+  const card = element('article',null,parent);
+  element('h3',title,card);
+  if (!items.length) { element('p',empty,card).className='muted'; return card; }
+  const list = element('div',null,card);
+  list.className = 'bar-list';
+  for (const item of items) {
+    const row = element('div',null,list);
+    row.className = 'bar-row';
+    element('span',item.label,row);
+    const track = element('div',null,row);
+    track.className = 'bar-track';
+    const fill = element('div',null,track);
+    fill.className = 'bar-fill';
+    if (item.value != null && item.value < 60) fill.dataset.tone = item.value >= 50 ? 'warn' : 'bad';
+    fill.style.width = '0%';
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{ fill.style.width = Math.max(0,Math.min(100,item.value ?? 0))+'%'; }));
+    element('b',item.value == null ? '—' : item.value+'%',row);
+  }
+  return card;
+}
+function metrics(parent, items) {
+  const grid = element('div',null,parent);
+  grid.className = 'metric-grid';
+  for (const [label,value,tone] of items) {
+    const metric = element('div',null,grid);
+    if (tone) metric.dataset.tone = tone;
+    element('strong',value ?? '—',metric);
+    element('span',label,metric);
+  }
+  return grid;
+}
+async function dashboardStats(body, group, table, groupExams) {
+  const allIds = [...new Set(catalog.groups.flatMap(groupExamIds))];
+  const ids = new Set(groupExamIds(group));
+  const [roster, attempts] = await Promise.all([
+    table('rosters','select=student_name,banned&banned=eq.false'+groupFilter(group)),
+    allIds.length ? table('attempts','select=id,exam_id,student_name,status,result,reading_pct,writing_pct,math_pct,started_at&exam_id=in.('+allIds.join(',')+')&order=started_at.desc&limit=2000') : [],
+  ]);
+  const mine = attempts.filter(a => ids.has(a.exam_id));
+  const today = todayAttendance(roster, mine);
+  const rate = passRate(mine);
+  metrics(body,[['Total students',today.total],['Ready today',today.ready,today.ready?'good':''],['Finished today',today.finished],
+    ['Absent today',today.absent,today.absent?'warn':''],['Pass rate · '+group.name,rate==null?'—':rate+'%',rate==null?'':rate>=60?'good':'bad']]);
+  const grid = element('div',null,body);
+  grid.className = 'dashboard-grid';
+  const averages = sectionAverages(mine);
+  barList(grid,'Average per section · '+group.name,Object.entries(averages).filter(([,v])=>v!=null).map(([label,value])=>({label,value})));
+  barList(grid,'Pass rate per exam',examRates(groupExams,mine).map(r=>({label:r.label+' ('+r.count+')',value:r.rate})));
+  if (catalog.groups.length > 1) barList(grid,'Pass rate per group',groupRates(catalog.groups,attempts,groupExamIds).map(r=>({label:r.label+' ('+r.count+')',value:r.rate})));
+}
+
+function groupProgress(parent, groups, rankings, pending = new Map()) {
   parent.replaceChildren();
   if (!groups.length) {
     const empty=element('div',null,parent);empty.className='empty-state compact';
@@ -364,13 +417,22 @@ function groupProgress(parent, groups, rankings) {
   }
   for (const group of groups) {
     const card = element('article',null,parent);
-    element('h3',group.group_name+(group.staging_test?' · [TEST]':''),card);
+    const heading = element('h3',group.group_name+(group.staging_test?' · [TEST]':'')+' ',card);
+    element('span',group.completed_at?'❄ Frozen · final standings':'🔒 Locked until group finishes',heading).className=group.completed_at?'frozen-badge':'locked-badge';
     const progress = element('progress',null,card);
     Object.assign(progress,{max:group.total,value:group.finished});
     progress.setAttribute('aria-label',group.group_name+' completion');
     element('p',group.finished+' / '+group.total+' finished',card);
     if (!group.completed_at) {
-      element('p','Leaderboard unlocks once everyone in your group finishes',card);
+      element('p','Leaderboard unlocks automatically once everyone in the group finishes',card);
+      const names = pending.get(group.group_name);
+      if (names?.length) {
+        element('small','Waiting for '+names.length+':',card);
+        const list = element('div',null,card);
+        list.className = 'pending-names';
+        for (const name of names.slice(0,40)) element('span',name,list);
+        if (names.length > 40) element('span','+'+(names.length-40)+' more',list);
+      }
       continue;
     }
     const banner = element('p','Group '+group.group_name+' complete - leaderboard unlocked',card);
@@ -627,7 +689,7 @@ async function show(tab) {
   const id = renderId=++renderSequence;
   const group = catalog?.groups.find(group => group.id === (tabGroups.get(tab)??selectedGroup))
     ?? catalog?.groups.find(group=>group.id===selectedGroup);
-  const allGroups=(tab==='Live Monitoring'&&allLiveGroups)||(tab==='Results'&&role==='Teacher'&&allTeacherResults);
+  const allGroups=(tab==='Live Monitoring'&&allLiveGroups)||(tab==='Results'&&allTeacherResults);
   const liveGroups=allGroups ? (catalog?.groups??[]) : (group?[group]:[]);
   const examIds=liveGroups.map(examQuery).filter(Boolean).join(',');
   const liveLabels=new Map(liveGroups.flatMap(g=>groupExamIds(g).map(id=>[id,g.name])));
@@ -639,12 +701,12 @@ async function show(tab) {
     const filter=element('div',null,panel);
     filter.className='tab-filter';
     const select=element('select',null,element('label','Group ',filter));
-    if(tab==='Live Monitoring'||(tab==='Results'&&role==='Teacher')) element('option','All assigned groups',select).value='';
+    if(tab==='Live Monitoring'||tab==='Results') element('option','All assigned groups',select).value='';
     for(const item of catalog.groups) element('option',item.name,select).value=item.id;
     select.value=allGroups?'':group?.id??'';
     select.onchange=()=>{
       if(tab==='Live Monitoring') allLiveGroups=!select.value;
-      if(tab==='Results'&&role==='Teacher') allTeacherResults=!select.value;
+      if(tab==='Results') allTeacherResults=!select.value;
       if(select.value) tabGroups.set(tab,select.value);
       show(tab);
     };
@@ -838,6 +900,7 @@ async function show(tab) {
       groupControls(body,group);
       if (group) {
         const data = await exams(group);
+        await dashboardStats(body,group,table,data);
         const teacher = catalog.teachers.find(person=>person.id===group.teacher_id)?.name;
         element('p','Teacher: '+(teacher ?? data[0]?.teacher ?? 'Unassigned'),body);
         const scheduled=(await staffRpc('schedules')).rows.filter(row=>row.group_id===group.id);
@@ -857,14 +920,29 @@ async function show(tab) {
       progress.setAttribute('aria-label','Group progress');
       let previous;
       let refreshing = false;
+      const pendingFor = async batches => {
+        const map = new Map();
+        await Promise.all(batches.filter(batch=>!batch.completed_at).map(async batch => {
+          const owner = catalog.groups.find(entry=>entry.name===batch.group_name);
+          if (!owner) return;
+          const ids = groupExamIds(owner);
+          const [roster,attempts] = await Promise.all([
+            table('rosters','select=student_name,banned&banned=eq.false'+groupFilter(owner)),
+            ids.length ? table('attempts','select=student_name,status&exam_id=in.('+ids.join(',')+')') : [],
+          ]);
+          map.set(batch.group_name,pendingNames(roster,attempts));
+        }));
+        return map;
+      };
       const refresh = async () => {
         if (refreshing) return;
         refreshing = true;
         try {
           const groups = (await staffRpc('staff_leaderboards')).filter(batch => liveGroups.some(entry=>entry.name===batch.group_name));
-          const snapshot = JSON.stringify(groups);
+          const pending = tab === 'Rankings' ? await pendingFor(groups) : new Map();
+          const snapshot = JSON.stringify([groups,[...pending]]);
           if (id === renderId && snapshot !== previous) {
-            groupProgress(progress,groups,tab === 'Rankings');
+            groupProgress(progress,groups,tab === 'Rankings',pending);
             previous = snapshot;
           }
         } finally { refreshing = false; }
@@ -891,9 +969,14 @@ async function show(tab) {
       nextResume=()=>{interval=setInterval(()=>refresh().catch(()=>{}),5000);};
       const overview = element('div',null,body);
       overview.className = 'metric-grid';
-      for (const [label,count] of [['Graded',data.filter(a=>a.status==='submitted').length],
-        ['Passed',data.filter(a=>a.result==='PASS').length],['Needs review',data.filter(a=>a.result==='BORDERLINE').length]]) {
+      const rate=passRate(data), averages=sectionAverages(data);
+      for (const [label,count,tone] of [['Graded',data.filter(a=>a.status==='submitted').length],
+        ['Passed',data.filter(a=>a.result==='PASS').length,'good'],['Failed',data.filter(a=>a.result==='FAIL').length,'bad'],
+        ['Needs review',data.filter(a=>a.result==='BORDERLINE').length,'warn'],['Pass rate',rate==null?'—':rate+'%'],
+        ['Avg Reading',averages.Reading==null?'—':averages.Reading+'%'],['Avg Writing',averages.Writing==null?'—':averages.Writing+'%'],
+        ['Avg Math',averages.Math==null?'—':averages.Math+'%']]) {
         const metric = element('div',null,overview);
+        if (tone && count) metric.dataset.tone = tone;
         element('strong',count,metric);
         element('span',label,metric);
       }
@@ -907,9 +990,13 @@ async function show(tab) {
       filter.setAttribute('aria-label','Filter by status');
       element('option','All statuses',filter).value = '';
       for (const label of ['PASS','FAIL','BORDERLINE','ABANDONED','BANNED']) element('option',label,filter).value = label;
+      const examFilter = element('select',null,controls);
+      examFilter.setAttribute('aria-label','Filter by exam');
+      element('option','All exams',examFilter).value = '';
+      for (const exam of examList) element('option',exam.title+' · '+exam.group_name,examFilter).value = exam.id;
       const list = element('div',null,body);
       const details = element('div',null,body);
-      const visible = () => [...data,...roster].filter(a=>matchesAttempt(a,search.value,filter.value));
+      const visible = () => [...data,...roster].filter(a=>matchesAttempt(a,search.value,filter.value)&&resultFilter(a,{exam:examFilter.value}));
       const headings = ['Student','Code suffix','Group','Status','Reading %','Writing %','Math %','Result','Warnings'];
       const values = a => [a.student_name,a.code_label,a.group_name ?? lookup.get(a.exam_id)?.group_name,
         statusLabel(a),a.reading_pct,a.writing_pct,a.math_pct,a.result,(a.warnings??0)+(a.guard_warnings??0)];
@@ -924,7 +1011,7 @@ async function show(tab) {
           return [...cells,cell];
         }));
       };
-      search.oninput = filter.onchange = render;
+      search.oninput = filter.onchange = examFilter.onchange = render;
       render();
       const status = element('details',null,body);
       element('summary','Group completion',status);
