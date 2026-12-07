@@ -1,7 +1,26 @@
+import { SECTIONS, PER_SECTION, CSV_HEADER, csvToQuestions, questionsToCsv, copyPayload, duplicatePayload, chunk, sectionCounts, searchQuestions } from './question-tools.js';
 const tracks=['Foundation','Bootcamp','Pre-SAT','Advanced'];
 const sections=['Reading','Writing','Math'];
 const label=(element,parent,text,tag='input')=>element(tag,null,element('label',text+' ',parent));
 
+function download(name,text){
+  const url=URL.createObjectURL(new Blob([text],{type:'text/csv;charset=utf-8'}));
+  const link=document.createElement('a');link.href=url;link.download=name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function sectionBars(parent,bank){
+  const counts=sectionCounts(bank);
+  const wrap=document.createElement('div');wrap.className='section-progress';parent.append(wrap);
+  for(const section of SECTIONS){
+    const box=document.createElement('div');wrap.append(box);
+    const head=document.createElement('strong');head.textContent=section;
+    const value=document.createElement('span');value.textContent=counts[section]+'/'+PER_SECTION;
+    const bar=document.createElement('progress');bar.max=PER_SECTION;bar.value=Math.min(PER_SECTION,counts[section]);
+    bar.setAttribute('aria-label',section+' '+counts[section]+' of '+PER_SECTION);
+    box.append(head,value,bar);
+  }
+  return counts;
+}
 function picker(element,parent,name,items) {
   const field=label(element,parent,name,'select');
   for (const [value,text] of items) element('option',text,field).value=value;
@@ -30,6 +49,15 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
     browser.replaceChildren();
     if(!examList.length){element('p','No exams in the catalog.',browser);return;}
     if(!questions) return;
+    const overview=element('details',null,browser);
+    element('summary','All exams · 30/30/30 progress',overview);
+    overview.addEventListener('toggle',async()=>{
+      if(!overview.open||overview.dataset.loaded)return;overview.dataset.loaded='true';
+      try{
+        const banks=await Promise.all(examList.map(e=>manage('questions',e.id)));
+        examList.forEach((e,i)=>{const card=element('div',null,overview);element('h4',e.title,card);sectionBars(card,banks[i]);});
+      }catch{delete overview.dataset.loaded;element('p','Could not load all exams.',overview);}
+    });
     const field=picker(element,browser,'Exam',examList.map(e=>[e.id,e.title]));
     if(examList.some(e=>e.id===selected))field.value=selected;
     const detail=element('div',null,browser);
@@ -56,11 +84,13 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
         await manage('remove',id);
         await render();
       });
-      element('p',sections.map(section=>section+' '+bank.filter(q=>q.section===section).length+'/30').join(' · '),metadata);
+      sectionBars(metadata,bank);
+      const reply=element('p',null,metadata);reply.setAttribute('role','status');reply.className='import-report';
+      const tools=element('div',null,metadata);tools.className='qb-toolbar';
+
       const importBox=element('details',null,metadata);
       element('summary','Import Arena JSON',importBox);
       const json=label(element,importBox,'Question file');json.type='file';json.accept='.json,application/json';
-      const reply=element('p',null,importBox);reply.setAttribute('role','status');
       action('Import questions',importBox,async()=>{
         if(!json.files[0]) return;
         let data;
@@ -74,15 +104,55 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
         await rpc('import_exam_questions',{p_exam:id,p_questions:questions});
         await render(id);
       });
+
+      const csvBox=element('details',null,metadata);
+      element('summary','Bulk import CSV',csvBox);
+      element('p','Columns: '+CSV_HEADER.join(', ')+'. "correct" is A–D (or 1–4). Quoted fields may contain commas and line breaks.',csvBox).className='muted';
+      const csv=label(element,csvBox,'CSV file');csv.type='file';csv.accept='.csv,text/csv';
+      const csvRow=element('div',null,csvBox);csvRow.className='row';
+      action('Import CSV',csvRow,async()=>{
+        if(!csv.files[0])return;
+        const {questions,errors}=csvToQuestions(await csv.files[0].text());
+        if(errors.length){reply.textContent='CSV not imported:\n'+errors.slice(0,12).join('\n')+(errors.length>12?'\n…and '+(errors.length-12)+' more':'');return;}
+        if(!questions.length){reply.textContent='No questions found in the CSV.';return;}
+        if(!window.confirm('Add '+questions.length+' questions from CSV to '+exam.title+'?'))return;
+        for(const part of chunk(questions))await rpc('import_exam_questions',{p_exam:id,p_questions:part});
+        await render(id);
+      });
+      action('Download CSV template',csvRow,()=>download('jamals-questions-template.csv',CSV_HEADER.join(',')+'\r\nReading,"Which choice best states the main idea?","Optional passage text",First,Second,Third,Fourth,B\r\n'));
+      action('Export this exam as CSV',csvRow,()=>download(exam.title.replace(/[^\w-]+/g,'_')+'.csv',questionsToCsv(bank)));
+
+      const copyBox=element('details',null,metadata);
+      element('summary','Copy exam → another exam',copyBox);
+      const targets=examList.filter(e=>e.id!==id);
+      if(!targets.length) element('p','Create another exam first.',copyBox);
+      else {
+        const target=picker(element,copyBox,'Copy all '+bank.length+' questions into',targets.map(e=>[e.id,e.title]));
+        action('Copy all questions',copyBox,async()=>{
+          if(!bank.length){reply.textContent='This exam has no questions to copy.';return;}
+          const name=targets.find(e=>e.id===target.value)?.title;
+          const current=sectionCounts(await manage('questions',target.value));
+          const incoming=sectionCounts(bank);
+          const over=SECTIONS.filter(s=>current[s]+incoming[s]>PER_SECTION).map(s=>s+' '+(current[s]+incoming[s])+'/'+PER_SECTION);
+          if(!window.confirm('Copy '+bank.length+' questions from '+exam.title+' into '+name+'?'+(over.length?'\nNote: target will have more than 30 in '+over.join(', ')+'.':'')))return;
+          for(const part of chunk(copyPayload(bank)))await rpc('import_exam_questions',{p_exam:target.value,p_questions:part});
+          reply.textContent='Copied '+bank.length+' questions into '+name+'.';
+        });
+      }
+
       const editor=element('article',null,detail);editor.className='question-editor';
       const review=element('section',null,detail);
-      const filter=picker(element,review,'Section',[['','All sections'],...sections.map(x=>[x,x])]);
+      const toolbar=element('div',null,review);toolbar.className='qb-toolbar';
+      const search=label(element,toolbar,'Search questions');search.type='search';search.setAttribute('aria-label','Search questions by text');
+      const filter=picker(element,toolbar,'Section',[['','All sections'],...SECTIONS.map(x=>[x,x])]);
+      const shown=element('span',null,toolbar);shown.className='muted';
       const listing=element('div',null,review);
+      let editing=null;
       function form(q){
         editor.replaceChildren();
         element('h3',q?'Edit question':'Add a question',editor);
         const fields=element('div',null,editor);fields.className='editor-fields';
-        const section=picker(element,fields,'Section',sections.map(x=>[x,x]));
+        const section=picker(element,fields,'Section',SECTIONS.map(x=>[x,x]));
         section.value=q?.section??(filter.value||'Reading');
         const prompt=label(element,fields,'Question text','textarea');prompt.value=q?.prompt??'';
         const passage=label(element,fields,'Passage (optional)','textarea');passage.value=q?.passage??'';
@@ -98,21 +168,75 @@ export async function examManager(parent,rpc,{element,action,rows},{questions}) 
         });
         if(q) action('Cancel',editor,()=>form());
       }
-      filter.onchange=()=>{
+      function draw(){
+        const visible=searchQuestions(bank,search.value,filter.value);
+        shown.textContent=visible.length+' of '+bank.length+' questions';
         listing.replaceChildren();
-        rows(listing,['Section','Question','Answer','Actions'],bank.filter(q=>!filter.value||q.section===filter.value).map(q=>{
-          const buttons=element('div');
-          action('Edit',buttons,()=>{form(q);editor.scrollIntoView({block:'nearest'});});
+        if(!visible.length){element('p',bank.length?'No questions match this search.':'No questions yet. Add one above or import a file.',listing);return;}
+        const wrap=element('div',null,listing);wrap.className='scroll';
+        const tableNode=element('table',null,wrap);
+        const head=element('tr',null,element('thead',null,tableNode));
+        for(const text of ['#','Section','Question','Answer','Actions'])element('th',text,head).scope='col';
+        const body=element('tbody',null,tableNode);
+        visible.forEach((q,index)=>{
+          const tr=element('tr',null,body);
+          if(editing===q.id){inlineRow(tr,q,index);return;}
+          element('td',String(index+1),tr);
+          element('td',q.section,tr);
+          element('td',q.prompt,tr);
+          element('td','ABCD'[q.correct]+'. '+(q.options?.[q.correct]??''),tr);
+          const buttons=element('div',null,element('td',null,tr));
+          action('Preview',buttons,()=>preview(q,bank.filter(x=>x.section===q.section).indexOf(q)+1));
+          action('Edit',buttons,()=>{editing=q.id;draw();});
+          action('Duplicate',buttons,async()=>{await manage('save_question',id,duplicatePayload(q));await render(id);});
           action('Delete',buttons,async()=>{
             if(!window.confirm('Remove this question from future attempts?'))return;
             await manage('remove_question',id,{id:q.id});
             await render(id);
-          });
-          return [q.section,q.prompt,'ABCD'[q.correct],buttons];
-        }));
-      };
+          }).className='danger';
+        });
+      }
+      function inlineRow(tr,q,index){
+        tr.className='inline-edit';
+        element('td',String(index+1),tr);
+        const section=element('select',null,element('td',null,tr));
+        for(const name of SECTIONS)element('option',name,section).value=name;
+        section.value=q.section;section.setAttribute('aria-label','Section');
+        const cell=element('td',null,tr);
+        const prompt=element('textarea',null,cell);prompt.value=q.prompt;prompt.setAttribute('aria-label','Question text');
+        const options=q.options.map((value,i)=>{const input=element('input',null,cell);input.value=value;input.setAttribute('aria-label','Option '+'ABCD'[i]);return input;});
+        const correct=element('select',null,element('td',null,tr));
+        ['A','B','C','D'].forEach((x,i)=>{element('option',x,correct).value=String(i);});
+        correct.value=String(q.correct);correct.setAttribute('aria-label','Correct answer');
+        const buttons=element('div',null,element('td',null,tr));
+        action('Save',buttons,async()=>{
+          await manage('save_question',id,{id:q.id,section:section.value,prompt:prompt.value,passage:q.passage??'',
+            options:options.map(input=>input.value),correct:Number(correct.value)});
+          editing=null;await render(id);
+        }).className='primary';
+        action('Cancel',buttons,()=>{editing=null;draw();});
+        action('Full editor',buttons,()=>{editing=null;draw();form(q);editor.scrollIntoView({block:'nearest'});});
+      }
+      function preview(q,number){
+        const dialog=element('div',null,document.body);dialog.className='preview-dialog';
+        dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-label','Student preview');
+        const card=element('div',null,dialog);card.className='preview-card';
+        const top=element('div',null,card);top.className='preview-top';
+        element('span',exam.title+' · '+q.section,top);
+        element('span','Question '+number+' of '+bank.filter(x=>x.section===q.section).length,top);
+        if(q.passage)element('p',q.passage,card).className='preview-passage';
+        element('h3',q.prompt,card);
+        const list=element('div',null,card);list.className='preview-options';
+        q.options.forEach((option,i)=>{const node=element('div','ABCD'[i]+'.  '+option,list);if(i===q.correct)node.dataset.correct='';});
+        element('p','Students see the same layout without the green highlight; the correct answer is shown here for staff only.',card).className='muted';
+        const close=action('Close preview',card,()=>dialog.remove());
+        dialog.onclick=event=>{if(event.target===dialog)dialog.remove();};
+        dialog.onkeydown=event=>{if(event.key==='Escape')dialog.remove();};
+        close.focus();
+      }
+      search.oninput=filter.onchange=draw;
       form();
-      filter.onchange();
+      draw();
     }
   }
   await render();
