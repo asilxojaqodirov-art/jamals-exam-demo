@@ -6,6 +6,7 @@ import { rpc, request } from './api.js';
 import { codePattern, remaining, positionForRpc } from './flow.js';
 import { acquireDevice, canStart, deviceBits, deviceMessage, missingDevices } from './devices.js';
 import { examTools, videoFor, capture } from './tools.js';
+import { proctoring, micMeter, networkWatch } from './proctor.js';
 
 const app = document.querySelector('#app');
 const error = document.querySelector('#error');
@@ -59,10 +60,41 @@ const exemptionMask=()=>((attempt?.camera_exempt?deviceBits.Camera:0)|(attempt?.
 const requiredMissing=()=>missingDevices(streams)&~exemptionMask();
 const deviceState = (state, missing = requiredMissing()) =>
   call('foundation_devices', { p_state: state, p_missing: missing });
-const guard=examGuard({active:()=>permissionsActive&&stage!=='complete',sessionActive:()=>!!attempt?.token&&stage!=='complete',video:()=>camera,
+const softLog=(kind,detail={})=>{if(attempt?.token&&stage!=='complete')call('proctor_log',{p_kind:kind,p_detail:detail}).catch(()=>{});};
+const guard=examGuard({log:softLog,active:()=>permissionsActive&&stage!=='complete',sessionActive:()=>!!attempt?.token&&stage!=='complete',video:()=>camera,
  report:(action,reason=null,event=null)=>call('guard',{p_action:action,p_reason:reason,p_event:event}),
  abort:(reason,keepalive)=>abortAttempt(reason,keepalive),resumed:async state=>{attempt.module_started_at=state.module_started_at;await question(currentPosition);}});
 const native=nativeShell({event:reason=>guard.event(reason),recording:active=>guard.recording(active),abort:abortAttempt});
+const proctor=proctoring({active:()=>permissionsActive&&stage!=='complete',log:softLog,native:native.available});
+let networkPaused=false;
+const network=networkWatch({
+  probe:()=>call('guard',{p_action:'status'}),
+  onDrop:()=>networkPause(),
+  onRestore:ms=>networkResume(ms),
+});
+function networkPause(){
+  if(!permissionsActive||stage==='complete')return;
+  permissionsActive=false;networkPaused=true;
+  liveMedia?.stop();
+  handleDevices=()=>{};
+  page('Exam paused','<p>Your connection dropped. Answers you already chose are saved on the server.</p><p>The exam resumes automatically as soon as you are back online. Do not close this window.</p>');
+}
+async function networkResume(ms){
+  if(!networkPaused)return;
+  networkPaused=false;
+  softLog('NETWORK_DROP',{seconds:Math.round(ms/1000)});
+  try{
+    const status=await deviceState('status');
+    if(status.status!=='in_progress'){if(status.result)renderResult(status);return;}
+    if(!canStart(requiredMissing())){cameraCheck(currentPosition);return;}
+    permissionsActive=true;
+    liveMedia?.stop();
+    liveMedia=publisher(()=>edge('livekit-token'),streams,()=>permissionsActive);
+    handleDevices=monitorDevices;
+    await question(currentPosition);
+    await monitorDevices();
+  }catch{cameraCheck(currentPosition);}
+}
 let aborting, abortToken;
 async function abortAttempt(reason,keepalive=false,token=attempt?.token){
  if(!token||stage==='complete')return;
@@ -87,7 +119,7 @@ function login() {
       attempt = session;
       await native.prepare(attempt.token);
       leaveExam.hidden=false;
-      heartbeat = setInterval(() => { call('heartbeat').catch(fail); }, 5000);
+      heartbeat = setInterval(() => { call('heartbeat').then(()=>network.heartbeatOk(),()=>network.heartbeatFailed()); }, 5000);
       welcome();
     } catch {
       fail();
@@ -132,6 +164,7 @@ function useStream(device, stream) {
       for (const event of ['ended','mute','unmute']) track.addEventListener(event, () => handleDevices());
     }
   }
+  if (device === 'Mic') proctor.attachMic(stream);
   if (device === 'Camera') camera = videoFor(stream);
   if (device === 'Screen') screen = videoFor(stream);
   liveMedia?.update();
@@ -169,7 +202,7 @@ function evidenceTimers() {
   clearInterval(selfies);
   if(attempt?.camera_exempt)return;
   const snapshot = (kind,video) => {
-    if (permissionsActive) uploadFrame(kind,video).catch(()=>pauseConnection(true));
+    if (permissionsActive) uploadFrame(kind,video).catch(()=>{ if (!network.down) pauseConnection(true); });
   };
   clearInterval(selfies);
   selfies = setInterval(() => snapshot('selfie',camera), 300000);
@@ -183,7 +216,6 @@ function pauseConnection(snapshotMissing=false) {
   if(snapshotMissing) error.textContent='Snapshot missing. Restore your devices or connection, then resume.';
   else fail();
 }
-window.addEventListener('offline',()=>pauseConnection());
 const savedResultKey = 'jamals-staging-own-result';
 function showLeaderboard(parent, group) {
   parent.replaceChildren();
@@ -204,7 +236,7 @@ function showLeaderboard(parent, group) {
 }
 function renderResult(result) {
   stage = 'complete';
-  guard.stop();leaveExam.hidden=true;native.clear().catch(()=>{});
+  guard.stop();proctor.stop();network.reset();leaveExam.hidden=true;native.clear().catch(()=>{});
   clearTimeout(micGrace);
   micGrace = undefined;
   permissionsActive = false;
@@ -283,6 +315,7 @@ function cameraCheck(resume) {
       update();
     });
   }
+  if(!attempt?.mic_exempt)checks.after(micMeter());
   const requestBox=document.createElement('details');
   requestBox.className='device-request';
   requestBox.innerHTML='<summary>Missing a camera or microphone? Request an exception</summary><div class="row"><label><input type="checkbox" name="camera"> Request no-camera exception</label><label><input type="checkbox" name="mic"> Request no-microphone exception</label></div><label>Reason <select name="reason"><option value="">Choose a reason</option><option>Medical</option><option>Learning support</option><option>Other</option></select></label><label>Explain your request <textarea name="note" maxlength="400" required></textarea></label><button type="button">Send request to Admin</button><p role="status"></p>';
@@ -328,6 +361,7 @@ function cameraCheck(resume) {
   }
   handleDevices = update;
   start.onclick = async () => {
+    proctor.requestFullscreen();
     if (starting || !canStart(requiredMissing())) return update();
     starting = true;
     update();
@@ -424,6 +458,7 @@ async function question(position) {
   app.querySelector('#exam-title').textContent=attempt.exam??'JAMALS EXAM';
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
   const moduleProgress=app.querySelector('#module-progress');moduleProgress.max=q.count;moduleProgress.value=position;
+  if(!attempt.mic_exempt)app.querySelector('.exam-progress').append(micMeter('mic-indicator'));
   app.querySelector('#passage').textContent = q.passage ?? '';
   app.querySelector('h2').textContent = q.prompt;
   const options = app.querySelector('#options');

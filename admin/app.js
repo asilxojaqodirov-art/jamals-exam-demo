@@ -2,6 +2,7 @@ import { schedules } from './schedules.js';
 import { examManager, accommodations, teachersDirectory } from './management.js';
 import { users } from './users.js';
 import { dataManagement } from './data-management.js';
+import { showLogs } from './logs.js';
 import { ranking } from './ranking.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
@@ -326,12 +327,12 @@ function groupControls(body, group) {
   action('Manage exam dates in Schedules',box,()=>openSchedules('',group.id));
 }
 
-function saveCsv(columns, visible) {
+function saveCsv(columns, visible, filename = 'jamals-attempts.csv') {
   const data = [columns, ...visible].map(row => row.map(csvCell).join(',')).join('\r\n');
   const url = URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));
   const link = element('a');
   link.href = url;
-  link.download = 'jamals-attempts.csv';
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url),1000);
 }
@@ -964,29 +965,8 @@ async function show(tab) {
     } else if (tab === 'Snapshots') {
       await showSnapshots(body,table);
     } else if (tab === 'Logs') {
-      if(role==='Admin'){
-        const filter=element('div',null,body);filter.className='row';
-        const date=element('input',null,element('label','Date ',filter));date.type='date';
-        const examSelect=element('select',null,element('label','Exam ',filter));
-        element('option','All exams',examSelect).value='';
-        const examList=await table('exams','select=id,title,group_name&order=title');
-        for(const exam of examList) element('option',exam.title+' · '+exam.group_name,examSelect).value=exam.id;
-        const output=element('div',null,body);
-        async function renderLogs(){
-          const logDate=date.value, examId=examSelect.value;
-          const attempts=examId?await table('attempts','select=id&exam_id=eq.'+examId+'&limit=100'):[];
-          const cursor=logDate?'&at=gte.'+encodeURIComponent(logDate+'T00:00:00+05:00')+
-            '&at=lte.'+encodeURIComponent(logDate+'T23:59:59.999999+05:00'):'';
-          const linked=attempts.length?',attempt_id.in.('+attempts.map(a=>a.id).join(',')+')':'';
-          const scope=examId?'&or=(new_scores->>exam_id.eq.'+examId+linked+')':'';
-          const data=await table('audit','select=at,action,reason,old_result,new_result&order=at.desc&limit=100'+cursor+scope);
-          if(date.value!==logDate||examSelect.value!==examId||id!==renderId)return;
-          output.replaceChildren();
-          rows(output,['Time','Action','Reason','Previous result','New result'],data.map(a=>[a.at,a.action,a.reason,a.old_result,a.new_result]));
-        }
-        date.onchange=examSelect.onchange=()=>renderLogs().catch(()=>{alert.textContent=message;});
-        await renderLogs();
-      }
+      if(role==='Admin') await showLogs(body,{table,groups:catalog.groups,groupExamIds,isCurrent:()=>id===renderId},{element,action,rows,saveCsv});
+      else element('p','Logs are available to administrators.',body);
     } else {
       await settings(body,staffRpc,table);
     }
