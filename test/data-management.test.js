@@ -9,8 +9,8 @@ test('data management exposes bulk choices and hard-protects the owner account s
   const css=await readFile(new URL('../admin/style.css',import.meta.url),'utf8');
   assert.match(app,/EXAM OPERATIONS/);
   assert.match(app,/LIBRARY & SETUP/);
-  assert.match(css,/grid-template-columns:276px minmax\(0,1fr\)/);
-  assert.match(css,/min-height:46px/);
+  assert.match(css,/#staff-nav\{position:fixed;top:0;left:0;bottom:0;width:240px/);
+  assert.match(css,/thead th\{background:#141F1C;color:#FFFFFF/);
   assert.match(app,/Data Management/);
   assert.match(ui,/Select all visible/);
   assert.match(ui,/Clear all exam activity/);

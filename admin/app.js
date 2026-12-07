@@ -57,6 +57,20 @@ function action(label, parent, run) {
   };
   return button;
 }
+let toastTimer;
+function toast(parts) {
+  document.querySelector('.toast')?.remove();
+  clearTimeout(toastTimer);
+  const node = element('div',null,document.body);
+  node.className = 'toast';
+  node.setAttribute('role','status');
+  for (const part of parts) {
+    if (part && typeof part === 'object') element('code',part.code,node);
+    else node.append(document.createTextNode(part));
+  }
+  toastTimer = setTimeout(() => node.remove(), 6000);
+  return node;
+}
 const authorized = () => ({ bearer: session.access_token });
 const table = async (name,query,options={}) => {
   await ensureFreshSession();
@@ -512,7 +526,8 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     element('h3','Assigned codes',assignment);
     assignment.classList.add('issued-codes');
     const notice=element('p',codes.length===1?'Code assigned to '+codes[0].student_name+': '+codes[0].code:codes.length+' exam codes assigned. The codes are listed below.',assignment);
-    notice.className='assignment-success';notice.setAttribute('role','status');
+    notice.className='assignment-success';
+    if(codes.length) toast(['Code assigned to '+codes[0].student_name+': ',{code:codes[0].code},codes.length>1?' · +'+(codes.length-1)+' more below':'']);
     rows(assignment,['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code]));
     action('Download codes',assignment,()=>saveCsv(['Student','Exam code'],codes.map(entry=>[entry.student_name,entry.code])));
     setTimeout(render,0);
@@ -546,6 +561,7 @@ async function attendanceView(body,group,view,staffRpc=globalRpc,table=globalTab
     }
     const selected=roster.filter(person=>ids.has(person.id)&&!tested.has(person.id)).length;
     count.textContent=selected+' Ready · '+(roster.length-selected-tested.size)+' Absent · '+tested.size+' Already tested';
+    assignmentBar.dataset.summary=count.textContent;
     const schedule=selectedSchedule();
     dateNote.textContent=schedule?.scheduled_date
       ? 'Scheduled: '+schedule.scheduled_date+' '+(schedule.scheduled_time??'Time not set')+' · Asia/Tashkent'
@@ -704,6 +720,8 @@ async function show(tab) {
             }
             const card = element('article');
             card.className='camera-card';
+            card.title='Click to enlarge';
+            card.addEventListener('click',event=>{if(!event.target.closest('button,input,a,select,textarea'))select(card);});
             card.dataset.attempt=attempt.id;
             const later=[...groupHeadings].filter(([name])=>name.localeCompare(groupName)>0)
               .sort(([a],[b])=>a.localeCompare(b))[0]?.[1];

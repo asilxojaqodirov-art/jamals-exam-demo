@@ -237,6 +237,7 @@ function renderResult(result) {
   };
   refresh();
   app.querySelector('h2').textContent = result.result;
+  app.querySelector('.result-panel').dataset.result = String(result.result ?? '').toLowerCase();
   for (const key of ['reading','writing','english','math']) {
     if (result[key] == null) continue;
     const label = document.createElement('dt');
@@ -244,8 +245,16 @@ function renderResult(result) {
     const value = document.createElement('dd');
     const card=document.createElement('div');card.className='score-card';
     const size = 30;
-    value.textContent = result[key] + '%' + (key === 'english' ? '' : ' · '+Math.round(result[key]*size/100)+'/'+size);
-    card.append(label,value);app.querySelector('dl').append(card);
+    const pct = Math.round(Number(result[key])*10)/10;
+    value.textContent = pct + '%' + (key === 'english' ? '' : ' · '+Math.round(result[key]*size/100)+'/'+size);
+    const bar = document.createElement('div');
+    bar.className = 'score-bar';
+    bar.dataset.pass = String(pct >= 60);
+    const fill = document.createElement('span');
+    fill.style.width = '0%';
+    bar.append(fill);
+    requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = Math.min(100,Math.max(0,pct)) + '%'; }));
+    card.append(label,value,bar);app.querySelector('dl').append(card);
   }
 }
 function cameraCheck(resume) {
@@ -403,15 +412,16 @@ async function question(position) {
   currentPosition = position;
   const module = attempt.module;
   if (module === 'break') {
-    page('Break', '<p>Math starts after the 10-minute break.</p><p id="timer"></p><button class="primary">Continue to Math</button>');
+    page('Break', '<p class="break-label">Break time · Math starts next</p><p id="timer"></p><p class="muted">Stretch, drink some water, and stay near your device. Your camera stays on.</p><button class="primary">Continue to Math</button>');
     bind('button', advance);
     countdown(app.querySelector('button'), app.querySelector('#timer'), module);
     return;
   }
   const q = await call('question', { p_position: positionForRpc(position) });
   if (!permissionsActive) return;
-  page(moduleLabel(module), '<div class="exam-topbar"><div class="exam-context"><small>JAMALS EXAM</small><strong></strong></div><div class="exam-clock"><small>TIME LEFT</small><p id="timer"></p></div><div class="exam-progress"><span id="position" class="muted"></span><progress id="module-progress"></progress></div></div><p id="passage"></p><h2></h2><div class="stack answer-options" id="options"></div><p id="sync-status" role="status" class="muted"></p><div class="row question-actions"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
+  page(moduleLabel(module), '<div class="exam-topbar"><div class="exam-context"><small id="exam-title"></small><strong></strong></div><div class="exam-clock"><small>TIME LEFT</small><p id="timer"></p></div><div class="exam-progress"><span id="position" class="muted"></span><progress id="module-progress"></progress></div></div><p id="passage"></p><h2></h2><div class="stack answer-options" id="options"></div><p id="sync-status" role="status" class="muted"></p><div class="row question-actions"><button id="back">Back</button><button id="next">Next</button><button id="advance" class="primary"></button></div>');
   app.querySelector('.exam-context strong').textContent=moduleLabel(module);
+  app.querySelector('#exam-title').textContent=attempt.exam??'JAMALS EXAM';
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
   const moduleProgress=app.querySelector('#module-progress');moduleProgress.max=q.count;moduleProgress.value=position;
   app.querySelector('#passage').textContent = q.passage ?? '';
@@ -421,7 +431,15 @@ async function question(position) {
   syncStatus.textContent=q.selected==null?'Choose an answer.':'Answer saved on the server.';
   q.options.forEach((option, index) => {
     const button = document.createElement('button');
-    button.textContent = 'ABCD'[index] + '. ' + option;
+    const letter = document.createElement('span');
+    letter.className = 'option-letter';
+    letter.textContent = 'ABCD'[index];
+    letter.setAttribute('aria-hidden','true');
+    const text = document.createElement('span');
+    text.className = 'option-text';
+    text.textContent = option;
+    button.append(letter,text);
+    button.setAttribute('aria-label','Option '+'ABCD'[index]+': '+option);
     button.setAttribute('aria-pressed', String(q.selected === index));
     button.onclick = async () => {
       const buttons = Array.from(app.querySelectorAll('button'));
