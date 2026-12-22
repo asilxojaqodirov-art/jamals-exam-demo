@@ -1,3 +1,30 @@
+const countLabels={
+  groups:'Tagged groups', students:'Tagged students', exams:'Exams', questions:'Questions',
+  banks:'Exam banks', codes:'Exam codes', attempts:'Attempts', attempt_questions:'Attempt questions',
+  evidence:'Evidence records', schedules:'Schedules', leaderboard_batches:'Leaderboard batches',
+  leaderboard_members:'Leaderboard members', teacher_groups:'Teacher assignments', staff_groups:'Staff assignments'
+};
+const blockerLabels={
+  in_progress_attempts:'Attempts still in progress',
+  untagged_students:'Untagged students in tagged groups',
+  untagged_leaderboard_batches:'Untagged leaderboard batches in tagged groups',
+  exam_is_catalog_bank:'Catalog entries linked to these exams',
+  exam_used_as_bank_elsewhere:'Other exams using these banks',
+  ordinary_schedules_reference_exam:'Schedules in ordinary groups using these exams',
+  ordinary_groups_reference_exam:'Ordinary groups using these exams',
+  outside_leaderboard_members_reference_data:'Other leaderboard entries linked to these attempts or codes'
+};
+
+function validPreview(data,total){
+  const {counts,blockers,can_delete}=data??{};
+  const validCount=n=>Number.isSafeInteger(n)&&n>=0;
+  return counts?.groups===total && Object.keys(countLabels).every(key=>validCount(counts[key]))
+    && Object.values(counts).every(validCount)
+    && blockers && typeof blockers==='object' && !Array.isArray(blockers)
+    && Object.values(blockers).every(n=>validCount(n)&&n>0)
+    && can_delete===(Object.keys(blockers).length===0);
+}
+
 export async function dataManagement(body, staffRpc, ui) {
   const {element,action,rows}=ui;
   const intro=element('p','Choose specific students or staff, or clear exam activity. Deletions are permanent. Your account is protected.',body);
@@ -15,14 +42,14 @@ export async function dataManagement(body, staffRpc, ui) {
   const selected=new Set();
   const label=()=>category.value==='staff'?'staff accounts':category.value==='groups'?'tagged test groups':'students';
   const originalIntro=intro.textContent;
-  let revision=0;
+  let revision=0, preview;
   async function refresh(){
     const request=++revision;
     const kind=category.value;
     const groups=kind==='groups';
     intro.textContent=groups?'Preview only. No groups or related records will be deleted.':originalIntro;
     selected.clear();
-    records=[];
+    records=[];preview=undefined;
     search.value='';
     search.hidden=groups;
     search.disabled=true;
@@ -32,11 +59,16 @@ export async function dataManagement(body, staffRpc, ui) {
     const status=element('p','Loading…',listing);
     status.setAttribute('role','status');
     try {
-      const result=groups
-        ? await staffRpc('test_fixture_groups',{p_action:'list'})
-        : await staffRpc('data_management',{p_action:'list',p_kind:kind,p_ids:[]});
+      const [result,inventory]=groups
+        ? await Promise.all([
+            staffRpc('test_fixture_groups',{p_action:'list'}),
+            staffRpc('test_fixture_groups',{p_action:'preview'})
+          ])
+        : [await staffRpc('data_management',{p_action:'list',p_kind:kind,p_ids:[]})];
       if(request!==revision)return;
       if(!Array.isArray(result) || (groups && result.some(item=>!item?.id || !item.name)))throw Error();
+      if(groups && !validPreview(inventory,result.length))throw Error();
+      preview=inventory;
       records=result;
       search.disabled=groups;
       render();
@@ -54,12 +86,19 @@ export async function dataManagement(body, staffRpc, ui) {
       action('Refresh preview',bulk,refresh);
       element('h3',records.length===0?'No tagged test groups found':
         records.length+' tagged test group'+(records.length===1?'':'s')+' in scope',listing);
-      element('p','Only explicitly tagged groups appear here. A [TEST] name alone does not qualify.',listing);
+      if(!preview)return;
+      const {counts,blockers,can_delete}=preview;
+      const summary=element('p',can_delete?'No blockers reported.':'Deletion blocked.',listing);
+      summary.setAttribute('role','status');
+      element('code','can_delete: '+can_delete,listing);
+      const entries=(values,labels)=>Object.entries(values).map(([key,n])=>[labels[key]??key.replaceAll('_',' '),String(n)]);
+      if(!can_delete)rows(listing,['Blocker','Count'],entries(blockers,blockerLabels));
+      element('h3','Records in scope',listing);
+      rows(listing,['Record type','Count'],entries(counts,countLabels));
       if(records.length){
+        element('h3','Tagged groups',listing);
+        element('p','Only explicitly tagged groups appear here. A [TEST] name alone does not qualify.',listing);
         rows(listing,['Group name','Group ID'],records.map(item=>[item.name,item.id]));
-        element('h3','Related records not verified',listing);
-        element('p','Cleanup could also affect rosters, staff and teacher assignments, schedules, exams, question banks, questions, codes, attempts, accommodations, device requests, evidence and leaderboards.',listing);
-        element('p','This list cannot confirm record counts, active exams or shared bank use. Deletion is unavailable here.',listing);
       }
       return;
     }

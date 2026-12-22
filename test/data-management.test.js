@@ -24,15 +24,22 @@ test('data management exposes bulk choices and hard-protects the owner account s
 
 import { dataManagement } from '../admin/data-management.js';
 
-test('Students opens first, then fixture preview only lists groups on load, refresh and retry',async()=>{
+test('Students opens first, then fixture preview reads counts and group names on load, refresh and retry',async()=>{
   const calls=[], buttons=[], tables=[];
   let category;
-  const pending=[[],[{id:'fixture-id',name:'Fixture'}],null,[]];
+  const counts={groups:1,students:3,exams:1,questions:0,banks:0,codes:2,attempts:2,attempt_questions:0,
+    evidence:0,schedules:0,leaderboard_batches:0,leaderboard_members:0,teacher_groups:0,staff_groups:0};
+  const blockers={in_progress_attempts:2,untagged_students:2,untagged_leaderboard_batches:11};
+  const inventory={counts,blockers,can_delete:false};
+  const list=[{id:'fixture-id',name:'Fixture'}];
+  const pending=[[],list,inventory,[],inventory,list,{counts,blockers:{},can_delete:true}];
+  const messages=[];
   await dataManagement({},async(...args)=>{
     calls.push(args);
     return pending.shift();
   },{
-    element:tag=>{
+    element:(tag,value)=>{
+      messages.push(value);
       const node={replaceChildren(){},setAttribute(){}};
       if(tag==='select')category=node;
       return node;
@@ -45,11 +52,16 @@ test('Students opens first, then fixture preview only lists groups on load, refr
   buttons.length=0;
   category.value='groups';
   await category.onchange();
-  assert.deepEqual(tables,[[['Fixture','fixture-id']]]);
+  assert.deepEqual(tables[0].map(row=>row[1]),['2','2','11']);
+  assert.equal(tables[1].length,14);
+  assert.ok(tables[1].some(([label,count])=>label==='Tagged students'&&count==='3'));
+  assert.deepEqual(tables[2],[['Fixture','fixture-id']]);
+  assert.ok(messages.includes('can_delete: false'));
   assert.equal(buttons.at(-1).label,'Refresh preview');
   await buttons.at(-1).run();
   assert.equal(buttons.at(-1).label,'Retry');
   await buttons.at(-1).run();
   assert.ok(buttons.every(b=>['Refresh preview','Retry'].includes(b.label)));
-  assert.deepEqual(calls,Array(3).fill(['test_fixture_groups',{p_action:'list'}]));
+  assert.ok(messages.includes('can_delete: true'));
+  assert.deepEqual(calls,Array(3).fill(['list','preview']).flat().map(p_action=>['test_fixture_groups',{p_action}]));
 });
