@@ -8,7 +8,7 @@ import { ranking } from './ranking.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
-import { LIVE_PAGE_SIZES, flagged as needsAttention, livePageSize } from './monitoring.js';
+import { LIVE_PAGE_SIZES, SNAPSHOT_OVERDUE_SECONDS, flagged as needsAttention, livePageSize } from './monitoring.js';
 
 const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','Rankings','Teachers',
   'Students/Bans','Accommodations','Users','Data Management','Question Bank','Snapshots','Logs','Settings'];
@@ -863,7 +863,7 @@ async function show(tab) {
           }
           const dropped=pauses[attempt.id] || 0;
           widget.online=online(attempt)&&!dropped;
-          widget.flagged=needsAttention(attempt,item);
+          widget.flagged=needsAttention(attempt);
           widget.card.classList.toggle('attention',widget.flagged);
           widget.mapButton.classList.toggle('attention',widget.flagged);
           if(widget.flagged&&!widget.mapFront){map.prepend(widget.mapButton);widget.mapFront=true;}
@@ -888,7 +888,7 @@ async function show(tab) {
             attempt.camera_exempt?'CAMERA EXEMPT · NO SELFIE/FACE CHECK':null,
             attempt.mic_exempt?'MIC EXEMPT · NO AUDIO':null,
             attempt.extra_minutes?('Accommodation +'+attempt.extra_minutes+' min'+(category?' · '+category:'')):null,
-            online(attempt)&&old(item?.selfie_at,330)?'Attendance selfie overdue':null].filter(Boolean).join(' · ');
+            online(attempt)&&old(item?.selfie_at,SNAPSHOT_OVERDUE_SECONDS)?'Attendance selfie overdue':null].filter(Boolean).join(' · ');
           if (widget.evidenceAt!==item?.updated_at && (!item || pictures.has(attempt.id))) {
             widget.images.replaceChildren();
             evidenceImage(pictures.get(attempt.id),'Attendance selfie',widget.images);

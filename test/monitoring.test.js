@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { CAMERA, DEFAULT_LIVE_PAGE, LIVE_PAGE_SIZES, MIC, SCREEN, SNAPSHOT_INTERVAL_MS,
+import { CAMERA, DEFAULT_LIVE_PAGE, LIVE_PAGE_SIZES, MIC, SCREEN, SNAPSHOT_INTERVAL_MS, SNAPSHOT_OVERDUE_SECONDS,
   flagged, livePageSize, selectLive, tilePlan } from '../shared/monitoring.js';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
@@ -35,12 +35,13 @@ test('focused, then flagged, then on-screen students get live slots; offline and
   assert.equal(selectLive(students(5, () => ({ visible: false })), 12).length, 0);
 });
 
-test('flag rule covers warnings, pauses, proctor review and face flags', () => {
+test('flag rule covers warnings, pauses and proctor review, not the constant selfie flag', () => {
   assert.equal(flagged({}, {}), false);
   assert.equal(flagged({ guard_reason: 'TAB_SWITCH' }), true);
   assert.equal(flagged({ guard_paused_at: '2026-12-22T10:00:00Z' }), true);
   assert.equal(flagged({ guard_proctor_required: true }), true);
-  assert.equal(flagged({}, { selfie_flag: 'NO FACE' }), true);
+  // The server stamps FACE_CHECK_UNAVAILABLE on every selfie, so it must not flag.
+  assert.equal(flagged({}, { selfie_flag: 'FACE_CHECK_UNAVAILABLE' }), false);
 });
 
 test('grid tiles get low camera only; focus gets high camera, screen and audio', () => {
@@ -96,7 +97,11 @@ test('snapshot fallback: tiles start as snapshot, images download only when chan
   assert.match(app, /select=attempt_id,selfie_data&attempt_id=in\./);
   assert.match(app, /widgets\.get\(item\.attempt_id\)\?\.evidenceAt!==item\.updated_at/);
   assert.match(app, /observer\.setPageSize\(pick\.value\)/);
-  assert.equal(SNAPSHOT_INTERVAL_MS, 300_000);
+  assert.equal(SNAPSHOT_INTERVAL_MS, 60_000);
+  assert.equal(SNAPSHOT_OVERDUE_SECONDS, 90);
+  assert.match(app, /old\(item\?\.selfie_at,SNAPSHOT_OVERDUE_SECONDS\)/);
+  assert.doesNotMatch(app, /old\(item\?\.selfie_at,330\)/);
+  assert.match(app, /widget\.flagged=needsAttention\(attempt\);/);
   const build = await read('../build.js');
   assert.match(build, /'monitoring\.js'/);
 });

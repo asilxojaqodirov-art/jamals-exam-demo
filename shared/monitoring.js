@@ -29,9 +29,13 @@ export const MIC = Object.freeze({ maxBitrate: 24_000, dtx: true });
 export const LIVE_PAGE_SIZES = Object.freeze([12, 25, 50]);
 export const DEFAULT_LIVE_PAGE = 12;
 
-// Attendance selfie interval on the student. Kept at the current 5 minutes:
-// see the report for why 10 seconds is not safe on the current plans.
-export const SNAPSHOT_INTERVAL_MS = 300_000;
+// Attendance selfie interval on the student: 60 s. Each selfie replaces the
+// previous one (one row per attempt), so storage does not grow; 50 students
+// make about 3,000 small uploads per hour. 10 s was judged too heavy for the
+// Supabase free allowance.
+export const SNAPSHOT_INTERVAL_MS = 60_000;
+// Staff see "Attendance selfie overdue" after one missed interval + 30 s.
+export const SNAPSHOT_OVERDUE_SECONDS = SNAPSHOT_INTERVAL_MS / 1000 + 30;
 
 export function livePageSize(value) {
   const size = Number(value);
@@ -39,7 +43,7 @@ export function livePageSize(value) {
 }
 
 // Pick which students get live video. Only ONLINE students qualify.
-// Order: focused, then flagged (any warning/pause/face flag), then on-screen.
+// Order: focused, then flagged (guard warning, pause or review), then on-screen.
 // Off-screen students that are not flagged never get a live connection.
 export function selectLive(candidates, size) {
   const rank = item => item.focused ? 0 : item.flagged ? 1 : 2;
@@ -58,8 +62,9 @@ export function tilePlan(focused) {
     : { camera: 'low', screen: false, audio: false };
 }
 
-// A tile is flagged when the proctor should look at it first.
-export function flagged(attempt, evidence) {
-  return Boolean(attempt.guard_reason || attempt.guard_paused_at ||
-    attempt.guard_proctor_required || evidence?.selfie_flag);
+// A tile is flagged when the proctor should look at it first: an active
+// guard warning, pause or proctor review. selfie_flag is NOT used: the server
+// writes the same value on every selfie upload, so it would flag everyone.
+export function flagged(attempt) {
+  return Boolean(attempt.guard_reason || attempt.guard_paused_at || attempt.guard_proctor_required);
 }
