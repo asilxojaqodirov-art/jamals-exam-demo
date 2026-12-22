@@ -1,4 +1,5 @@
 {
+  "ignoreCommand": "git log -1 --format=%s | grep -Fq '[admin-staging-only]' && [ \"$VERCEL_PROJECT_ID\" != \"prj_gkKiRo2dh83aR6jpR3nz1ygJjiSn\" ]",
   "headers": [
     {
       "source": "/(.*)",
