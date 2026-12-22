@@ -21,3 +21,25 @@ test('data management exposes bulk choices and hard-protects the owner account s
   assert.match(sql,/update public\.jamals_device_exception_requests set reviewed_by=null/);
   assert.match(sql,/public\.jamals_role\(\) is distinct from 'Admin'/);
 });
+
+import { dataManagement } from '../admin/data-management.js';
+
+test('fixture preview only lists groups on load, refresh and retry',async()=>{
+  const calls=[], buttons=[], tables=[];
+  const pending=[[{id:'fixture-id',name:'Fixture'}],null,[]];
+  await dataManagement({},async(...args)=>{
+    calls.push(args);
+    return pending.shift();
+  },{
+    element:()=>({replaceChildren(){},setAttribute(){}}),
+    action:(label,parent,run)=>{buttons.push({label,run});return {};},
+    rows:(parent,headers,data)=>tables.push(data)
+  });
+  assert.deepEqual(tables,[[['Fixture','fixture-id']]]);
+  assert.equal(buttons.at(-1).label,'Refresh preview');
+  await buttons.at(-1).run();
+  assert.equal(buttons.at(-1).label,'Retry');
+  await buttons.at(-1).run();
+  assert.ok(buttons.every(b=>['Refresh preview','Retry'].includes(b.label)));
+  assert.deepEqual(calls,Array(3).fill(['test_fixture_groups',{p_action:'list'}]));
+});

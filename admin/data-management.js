@@ -7,32 +7,68 @@ export async function dataManagement(body, staffRpc, ui) {
   for(const [value,label] of [['students','Students'],['staff','Staff accounts'],['groups','Test groups']]){
     const option=element('option',label,category);option.value=value;
   }
+  category.value='groups';
   const search=element('input',null,toolbar);search.type='search';search.placeholder='Filter by name or email';
   const bulk=element('div',null,body);bulk.className='row';
   const listing=element('div',null,body);
   let records=[];
   const selected=new Set();
   const label=()=>category.value==='staff'?'staff accounts':category.value==='groups'?'tagged test groups':'students';
+  const originalIntro=intro.textContent;
+  let revision=0;
   async function refresh(){
-    if(category.value==='groups'){
-      records=await staffRpc('test_fixture_groups',{p_action:'list'});
-    } else records=await staffRpc('data_management',{p_action:'list',p_kind:category.value,p_ids:[]});
-    selected.clear();render();
+    const request=++revision;
+    const kind=category.value;
+    const groups=kind==='groups';
+    intro.textContent=groups?'Preview only. No groups or related records will be deleted.':originalIntro;
+    selected.clear();
+    records=[];
+    search.value='';
+    search.hidden=groups;
+    search.disabled=true;
+    bulk.replaceChildren();
+    listing.replaceChildren();
+    if(groups) action('Refresh preview',bulk,refresh).disabled=true;
+    const status=element('p','Loading…',listing);
+    status.setAttribute('role','status');
+    try {
+      const result=groups
+        ? await staffRpc('test_fixture_groups',{p_action:'list'})
+        : await staffRpc('data_management',{p_action:'list',p_kind:kind,p_ids:[]});
+      if(request!==revision)return;
+      if(!Array.isArray(result) || (groups && result.some(item=>!item?.id || !item.name)))throw Error();
+      records=result;
+      search.disabled=groups;
+      render();
+    } catch {
+      if(request!==revision)return;
+      listing.replaceChildren();
+      bulk.replaceChildren();
+      element('p',groups?'Preview unavailable. No changes were made.':'Unable to load records.',listing);
+      action('Retry',bulk,refresh);
+    }
   }
   function render(){
     bulk.replaceChildren();listing.replaceChildren();
+    if(category.value==='groups'){
+      action('Refresh preview',bulk,refresh);
+      element('h3',records.length===0?'No tagged test groups found':
+        records.length+' tagged test group'+(records.length===1?'':'s')+' in scope',listing);
+      element('p','Only explicitly tagged groups appear here. A [TEST] name alone does not qualify.',listing);
+      if(records.length){
+        rows(listing,['Group name','Group ID'],records.map(item=>[item.name,item.id]));
+        element('h3','Related records not verified',listing);
+        element('p','Cleanup could also affect rosters, staff and teacher assignments, schedules, exams, question banks, questions, codes, attempts, accommodations, device requests, evidence and leaderboards.',listing);
+        element('p','This list cannot confirm record counts, active exams or shared bank use. Deletion is unavailable here.',listing);
+      }
+      return;
+    }
     const all=action('Select all visible '+label(),bulk,()=>{
       for(const item of filtered())if(!item.protected)selected.add(item.id);
       render();
     });all.className='secondary';
     const none=action('Clear selection',bulk,()=>{selected.clear();render();});none.className='secondary';
-    if(category.value==='groups'){
-      action('Delete all tagged test groups',bulk,async()=>{
-        const count=records.length;if(!count)throw Error('There are no tagged test groups to delete.');
-        if(!window.confirm(`Permanently delete all ${count} tagged test groups and their associated test-only data? Ordinary groups will not be touched.`))return;
-        await staffRpc('test_fixture_groups',{p_action:'delete'});await refresh();
-      }).className='danger';
-    } else if(category.value==='students'){
+    if(category.value==='students'){
       const del=action('Delete selected students',bulk,async()=>{
         const ids=[...selected];if(!ids.length)throw Error('Select at least one student.');
         if(!window.confirm(`Permanently delete ${ids.length} selected student roster record(s) and their related exam activity?`))return;
