@@ -24,17 +24,27 @@ test('data management exposes bulk choices and hard-protects the owner account s
 
 import { dataManagement } from '../admin/data-management.js';
 
-test('fixture preview only lists groups on load, refresh and retry',async()=>{
+test('Students opens first, then fixture preview only lists groups on load, refresh and retry',async()=>{
   const calls=[], buttons=[], tables=[];
-  const pending=[[{id:'fixture-id',name:'Fixture'}],null,[]];
+  let category;
+  const pending=[[],[{id:'fixture-id',name:'Fixture'}],null,[]];
   await dataManagement({},async(...args)=>{
     calls.push(args);
     return pending.shift();
   },{
-    element:()=>({replaceChildren(){},setAttribute(){}}),
+    element:tag=>{
+      const node={replaceChildren(){},setAttribute(){}};
+      if(tag==='select')category=node;
+      return node;
+    },
     action:(label,parent,run)=>{buttons.push({label,run});return {};},
     rows:(parent,headers,data)=>tables.push(data)
   });
+  assert.equal(category.value,'students');
+  assert.deepEqual(calls.shift(),['data_management',{p_action:'list',p_kind:'students',p_ids:[]}]);
+  buttons.length=0;
+  category.value='groups';
+  await category.onchange();
   assert.deepEqual(tables,[[['Fixture','fixture-id']]]);
   assert.equal(buttons.at(-1).label,'Refresh preview');
   await buttons.at(-1).run();

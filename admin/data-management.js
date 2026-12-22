@@ -7,7 +7,7 @@ export async function dataManagement(body, staffRpc, ui) {
   for(const [value,label] of [['students','Students'],['staff','Staff accounts'],['groups','Test groups']]){
     const option=element('option',label,category);option.value=value;
   }
-  category.value='groups';
+  category.value='students';
   const search=element('input',null,toolbar);search.type='search';search.placeholder='Filter by name or email';
   const bulk=element('div',null,body);bulk.className='row';
   const listing=element('div',null,body);
