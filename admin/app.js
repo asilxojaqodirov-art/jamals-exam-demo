@@ -8,6 +8,7 @@ import { ranking } from './ranking.js';
 import { request, rpc } from './api.js';
 import { statusLabel, matchesAttempt, csvCell, sectionScore } from './attempts.js';
 import { borderline, online } from './rules.js';
+import { LIVE_PAGE_SIZES, flagged as needsAttention, livePageSize } from './monitoring.js';
 
 const tabs = ['Dashboard','Start Exam','Schedules','Live Monitoring','Results','Rankings','Teachers',
   'Students/Bans','Accommodations','Users','Data Management','Question Bank','Snapshots','Logs','Settings'];
@@ -735,16 +736,33 @@ async function show(tab) {
       map.setAttribute('aria-label','Camera map');
       const grid = element('div');
       grid.className = 'cctv-grid';
+      const pageKey='jamals_live_page_size';
       const observer = isLive ? (await import('./live.js')).wall(
         async attemptId=>{await ensureFreshSession();return request('/functions/v1/livekit-token',{...authorized(),method:'POST',body:{attemptId}});},
-        widgets
+        widgets,{pageSize:livePageSize(localStorage.getItem(pageKey))}
       ) : undefined;
+      const liveBar=element('div');
+      liveBar.className='live-bar';
+      if(observer){
+        const pick=element('select',null,element('label','Live video tiles ',liveBar));
+        for(const size of LIVE_PAGE_SIZES)element('option',size===50?'50 (low quality, heavy)':String(size),pick).value=String(size);
+        pick.value=String(observer.pageSize);
+        pick.onchange=()=>{localStorage.setItem(pageKey,pick.value);observer.setPageSize(pick.value);liveSummary();};
+      }
+      const liveCount=element('span',null,liveBar);
+      liveCount.setAttribute('role','status');
+      const liveSummary=()=>{
+        const all=[...widgets.values()];
+        liveCount.textContent=' · '+all.filter(w=>w.online).length+' online · '+all.filter(w=>w.flagged).length+' need attention · '+(observer?.liveCount()??0)+' live now. Others show status and last snapshot.';
+      };
       nextWall=observer;
       const cameras=new Map();
       const groupHeadings=new Map();
       function select(card) {
         const expanded = !card.classList.contains('focused');
         for (const sibling of grid.children) sibling.classList.remove('focused','switching');
+        for (const [attemptId,widget] of widgets) widget.focused=expanded&&attemptId===card.dataset.attempt;
+        observer?.update();
         if (expanded) {
           card.classList.add('focused','switching');
           card.scrollIntoView({block:'nearest'});
@@ -759,12 +777,17 @@ async function show(tab) {
         const ids = attempts.filter(online).map(a=>a.id);
         if (id !== renderId) return;
         const [evidence,pauses,accommodationReasons] = ids.length ? await Promise.all([
-          table('evidence','select=attempt_id,selfie_data,selfie_flag,snapshot_data,updated_at,selfie_at,screen_at&attempt_id=in.('+ids.join(',')+')'),
+          table('evidence','select=attempt_id,selfie_flag,updated_at,selfie_at,screen_at&attempt_id=in.('+ids.join(',')+')'),
           isLive ? staffRpc('live_pause_states',{p_attempts:ids}).catch(()=>({})) : {},
           role==='Admin'?staffRpc('accommodation_badges',{p_attempts:ids}).catch(()=>({})) : {},
         ]) : [[],{},{}];
         if (id !== renderId) return;
-        if (!grid.isConnected) content.replaceChildren(map,grid);
+        // Images are only downloaded for tiles whose snapshot changed.
+        const changed=evidence.filter(item=>widgets.get(item.attempt_id)?.evidenceAt!==item.updated_at).map(item=>item.attempt_id);
+        const images=changed.length?await table('evidence','select=attempt_id,selfie_data&attempt_id=in.('+changed.join(',')+')').catch(()=>[]):[];
+        if (id !== renderId) return;
+        const pictures=new Map(images.map(item=>[item.attempt_id,item.selfie_data]));
+        if (!grid.isConnected) content.replaceChildren(liveBar,map,grid);
         const lookup = new Map(evidence.map(item=>[item.attempt_id,item]));
         const current = new Set();
         for (const attempt of attempts) {
@@ -831,7 +854,8 @@ async function show(tab) {
             screen.className='camera-pip';
             const images=element('div',null,card);
             images.className='camera-images';
-            const live=element('p','Live video',card);
+            const live=element('p','Snapshot only',card);
+            live.dataset.video='fallback';
             const time=element('time',null,card);
             widget={card,mapButton,status,images,camera,screen,live,time};
             widgets.set(attempt.id,widget);
@@ -839,6 +863,10 @@ async function show(tab) {
           }
           const dropped=pauses[attempt.id] || 0;
           widget.online=online(attempt)&&!dropped;
+          widget.flagged=needsAttention(attempt,item);
+          widget.card.classList.toggle('attention',widget.flagged);
+          widget.mapButton.classList.toggle('attention',widget.flagged);
+          if(widget.flagged&&!widget.mapFront){map.prepend(widget.mapButton);widget.mapFront=true;}
           const state=dropped||attempt.guard_paused_at?'PAUSED':widget.online?'ONLINE':'OFFLINE';
           const reasons=[['Camera',1],['Mic',2],['Screen',4]].filter(([,bit])=>dropped&bit).map(([name])=>name);
           widget.status.dataset.state=state;
@@ -861,9 +889,9 @@ async function show(tab) {
             attempt.mic_exempt?'MIC EXEMPT · NO AUDIO':null,
             attempt.extra_minutes?('Accommodation +'+attempt.extra_minutes+' min'+(category?' · '+category:'')):null,
             online(attempt)&&old(item?.selfie_at,330)?'Attendance selfie overdue':null].filter(Boolean).join(' · ');
-          if (widget.evidenceAt!==item?.updated_at) {
+          if (widget.evidenceAt!==item?.updated_at && (!item || pictures.has(attempt.id))) {
             widget.images.replaceChildren();
-            evidenceImage(item?.selfie_data,'Attendance selfie',widget.images);
+            evidenceImage(pictures.get(attempt.id),'Attendance selfie',widget.images);
             widget.time.textContent=item?.updated_at
               ? 'Snapshot '+new Date(item.updated_at).toLocaleTimeString('en-GB',{timeZone:'Asia/Tashkent'}) : '';
             widget.evidenceAt=item?.updated_at;
@@ -879,6 +907,7 @@ async function show(tab) {
           heading.remove();groupHeadings.delete(name);cameras.delete(name);
         }
         observer?.update();
+        liveSummary();
         const empty=grid.querySelector('.camera-empty');
         if (widgets.size) empty?.remove();
         else if (!empty) element('p','No active attempts in this group.',grid).className='camera-empty';

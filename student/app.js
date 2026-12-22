@@ -2,6 +2,7 @@ import { examGuard } from './guard.js';
 import { nativeShell } from './native.js';
 import { ranking } from './ranking.js';
 import { publisher } from './live.js';
+import { SNAPSHOT_INTERVAL_MS } from './monitoring.js';
 import { rpc, request } from './api.js';
 import { codePattern, remaining, positionForRpc } from './flow.js';
 import { acquireDevice, canStart, deviceBits, deviceMessage, missingDevices } from './devices.js';
@@ -205,7 +206,7 @@ function evidenceTimers() {
     if (permissionsActive) uploadFrame(kind,video).catch(()=>{ if (!network.down) pauseConnection(true); });
   };
   clearInterval(selfies);
-  selfies = setInterval(() => snapshot('selfie',camera), 300000);
+  selfies = setInterval(() => snapshot('selfie',camera), SNAPSHOT_INTERVAL_MS);
 }
 function pauseConnection(snapshotMissing=false) {
   if (!permissionsActive) return;

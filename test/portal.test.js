@@ -139,12 +139,12 @@ test('student streams adaptively and retains only periodic attendance selfies',a
   assert.match(source,/edge\('jamals-evidence'/);
   assert.match(source,/await call\('advance'\)/);
   assert.match(source,/await call\('submit'\)/);
-  assert.match(source,/setInterval\(\(\) => snapshot\('selfie',camera\), 300000\)/);
+  assert.match(source,/setInterval\(\(\) => snapshot\('selfie',camera\), SNAPSHOT_INTERVAL_MS\)/);
   assert.doesNotMatch(source,/snapshot\('screen'/);
   assert.match(source,/await uploadFrame\('selfie',camera\)/);
-  assert.match(live,/1_500_000/);
-  assert.match(live,/2_500_000/);
-  assert.match(live,/simulcast:device==='Camera'/);
+  assert.match(live,/simulcast: true/);
+  assert.match(live,/videoSimulcastLayers/);
+  assert.match(live,/from '\.\/monitoring\.js'/);
   assert.match(admin,/frame\.dataset\.layout='split'/);
   assert.match(admin,/\['screen','Screen'\]/);
   assert.match(admin,/Switch to screen/);
