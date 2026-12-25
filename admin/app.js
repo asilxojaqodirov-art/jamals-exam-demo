@@ -889,7 +889,11 @@ async function show(tab) {
           if(attempt.guard_reason){
             const badge=element('div',null,widget.card);badge.className='guard-badge';badge.dataset.severity=attempt.guard_paused_at||attempt.guard_reason==='SCREEN_RECORDING_DETECTED'?'red':'yellow';
             element('strong',attempt.guard_reason.replaceAll('_',' ')+' · '+attempt.guard_warnings+' warnings',badge);
-            if(attempt.guard_proctor_required&&['Admin','Proctor'].includes(role)){
+            if(attempt.guard_paused_at&&['Admin','Proctor'].includes(role)){
+              // Works for every pause, including system errors (e.g. FACE CHECK UNAVAILABLE).
+              const note=element('input',null,badge);note.placeholder='Reason (required)';note.setAttribute('aria-label','Reason to let student continue');
+              action('Let student continue',badge,async()=>{const why=note.value.trim();if(why.length<3){note.focus();return;}await staffRpc('guard_staff_resume',{p_attempt:attempt.id,p_reason:why});await refresh();});
+            } else if(attempt.guard_proctor_required&&['Admin','Proctor'].includes(role)){
               const note=element('input',null,badge);note.placeholder='Proctor review note';note.setAttribute('aria-label','Proctor review note');
               action('Release pause after review',badge,async()=>{if(note.value.trim().length<3)return;await staffRpc('guard_release',{p_attempt:attempt.id,p_reason:note.value.trim()});await refresh();});
             }

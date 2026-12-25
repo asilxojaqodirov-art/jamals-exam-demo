@@ -7,7 +7,8 @@ const messages={FACE_CHECK_MISSING:'Face not detected - show your face',MULTIPLE
  APP_SWITCH:'Return to the exam window',BLOCKED_SHORTCUT:'That shortcut is disabled during the exam'};
 export function examGuard({active,sessionActive,video,report,abort,resumed,log=()=>{}}) {
  let detector,initializing,stopped=false,timer,busy=false,healthyAt=performance.now(),multipleAt,
-  episode,warningReason='',paused=false,state={},lastWarning=0,recordingTimer,recordingEvent;
+  episode,warningReason='',paused=false,state={},lastWarning=0,recordingTimer,recordingEvent,
+  releasePoll,checkingRelease=false,serverPaused=false,staffResumed=false,unavailableLogged=false;
  const banner=document.createElement('aside');banner.id='guard-banner';banner.hidden=true;banner.setAttribute('role','alert');document.body.append(banner);
  const overlay=document.createElement('section');overlay.id='guard-pause';overlay.hidden=true;
  overlay.innerHTML='<h1>Exam paused</h1><p></p><button>Re-check face and resume</button><small></small>';
@@ -15,7 +16,24 @@ export function examGuard({active,sessionActive,video,report,abort,resumed,log=(
  let sound;
  function beep(){try{sound??=new AudioContext();sound.resume();const tone=sound.createOscillator(),volume=sound.createGain();volume.gain.value=.08;tone.connect(volume).connect(sound.destination);tone.frequency.value=660;tone.start();tone.stop(sound.currentTime+.18);}catch{}}
  function display(reason){warningReason=reason;banner.textContent=messages[reason]??reason;banner.hidden=!reason;document.body.classList.toggle('face-warning',!!reason);}
- function hold(reason){paused=true;display(reason);overlay.hidden=false;overlay.querySelector('p').textContent=messages[reason]??reason;overlay.querySelector('small').textContent=state.proctor_required?'Proctor review required.':'Wait at least 5 seconds, return to the exam and show one face.';}
+ // While paused, ask the server every 4 s whether staff let the student continue
+ // (jamals_guard_staff_resume). Close the pause only if the server had confirmed
+ // the pause first, so a local-only pause after a network error is not skipped.
+ async function checkRelease(){
+  if(!paused||stopped){clearInterval(releasePoll);releasePoll=undefined;return;}
+  if(checkingRelease)return;checkingRelease=true;
+  try{
+   const now=await report('status');
+   if(now?.paused){serverPaused=true;state=now;return;}
+   if(serverPaused&&now&&!now.paused){
+    clearInterval(releasePoll);releasePoll=undefined;serverPaused=false;staffResumed=true;unavailableLogged=false;
+    state=now;paused=false;overlay.hidden=true;display('');healthyAt=performance.now();episode=undefined;
+    log('GUARD_STAFF_RESUMED',{});
+    await resumed(now);
+   }
+  }catch{}finally{checkingRelease=false;}
+ }
+ function hold(reason){paused=true;releasePoll??=setInterval(checkRelease,4000);display(reason);overlay.hidden=false;overlay.querySelector('p').textContent=messages[reason]??reason;overlay.querySelector('small').textContent=state.proctor_required?'Proctor review required.':'Wait at least 5 seconds, return to the exam and show one face.';}
  async function event(reason,pause=false,id=crypto.randomUUID()){
   if(!active())return;
   display(reason);beep();if(pause)hold(reason);
@@ -35,14 +53,19 @@ export function examGuard({active,sessionActive,video,report,abort,resumed,log=(
   try{
    const faces=await count(),now=performance.now();
    if(stopped||!active())return;
-   if(faces>=1){healthyAt=now;multipleAt=undefined;episode=undefined;await report('face_ok');if(!paused)display('');if(faces>1)console.info('MULTIPLE_FACES_OK_CLASSROOM',{count:faces});return;}
+   if(faces>=1){healthyAt=now;staffResumed=false;multipleAt=undefined;episode=undefined;await report('face_ok');if(!paused)display('');if(faces>1)console.info('MULTIPLE_FACES_OK_CLASSROOM',{count:faces});return;}
    await report('face_bad');
    multipleAt=undefined;
    const check=faceWarning(faces,now-healthyAt);
    if(check.warn&&episode?.reason!==check.reason){episode={reason:check.reason,id:crypto.randomUUID()};await event(check.reason,false,episode.id);}
    if(check.pause&&!paused){hold(check.reason);state=await report('pause',check.reason,episode?.id??crypto.randomUUID());hold(check.reason);}
   }catch{
-   if(!paused&&!stopped&&active()){await event('FACE_CHECK_UNAVAILABLE',true);}
+   if(!paused&&!stopped&&active()){
+    // After staff let the student continue, a broken face check must not pause
+    // the exam again: show the banner and log it once; the proctor watches live video.
+    if(staffResumed){display('FACE_CHECK_UNAVAILABLE');if(!unavailableLogged){unavailableLogged=true;log('FACE_CHECK_UNAVAILABLE',{after:'staff_resume'});}}
+    else await event('FACE_CHECK_UNAVAILABLE',true);
+   }
   }finally{busy=false;}
  }
  overlay.querySelector('button').onclick=async()=>{
@@ -51,6 +74,7 @@ export function examGuard({active,sessionActive,video,report,abort,resumed,log=(
    if(document.hidden||!document.hasFocus()||await count()<1)throw Error('Return to the exam and show one face.');
    await report('face_ok');state=await report('resume');
    if(state.paused)throw Error('Ask your proctor to review and release the pause.');
+   clearInterval(releasePoll);releasePoll=undefined;serverPaused=false;
    paused=false;overlay.hidden=true;display('');healthyAt=performance.now();await resumed(state);
   }catch{overlay.querySelector('small').textContent='Not ready: wait 5 seconds, show one face, or ask your proctor to release the pause.';}
   finally{button.disabled=false;}
@@ -77,5 +101,5 @@ export function examGuard({active,sessionActive,video,report,abort,resumed,log=(
  }
  return {get paused(){return paused;},init,async check(){return await count()>=1;},event,recording,
   start(){stopped=false;healthyAt=performance.now();clearInterval(timer);timer=setInterval(scan,5000);scan();},
-  stop(){stopped=true;clearInterval(timer);paused=false;overlay.hidden=true;display('');detector?.close();}};
+  stop(){stopped=true;clearInterval(timer);clearInterval(releasePoll);releasePoll=undefined;serverPaused=false;paused=false;overlay.hidden=true;display('');detector?.close();}};
 }
