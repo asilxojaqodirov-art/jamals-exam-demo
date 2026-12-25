@@ -7,6 +7,7 @@ import { rpc, request } from './api.js';
 import { codePattern, remaining, positionForRpc } from './flow.js';
 import { acquireDevice, canStart, deviceBits, deviceMessage, missingDevices } from './devices.js';
 import { examTools, videoFor, capture } from './tools.js';
+import { primeSound, showResultEffects } from './celebrate.js';
 import { proctoring, micMeter, networkWatch } from './proctor.js';
 
 const app = document.querySelector('#app');
@@ -235,7 +236,9 @@ function showLeaderboard(parent, group) {
   add('h3','Leaderboard unlocked');
   ranking(parent,group.rows,group.own_attempt_id);
 }
-function renderResult(result) {
+// fresh: the student just pressed Submit, so play the animation and sound.
+// Restored or automatic results show the static version without sound.
+function renderResult(result, fresh = false) {
   stage = 'complete';
   guard.stop();proctor.stop();network.reset();leaveExam.hidden=true;native.clear().catch(()=>{});
   clearTimeout(micGrace);
@@ -289,6 +292,7 @@ function renderResult(result) {
     requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = Math.min(100,Math.max(0,pct)) + '%'; }));
     card.append(label,value,bar);app.querySelector('dl').append(card);
   }
+  showResultEffects(app.querySelector('.result-panel'),result.result,{fresh});
 }
 function cameraCheck(resume) {
   page(resume ? 'Exam paused' : 'Device checks', '<div id="checks" class="stack"></div><p id="device-error" role="alert"></p><div class="row"><button class="primary" id="start">Start</button></div>');
@@ -513,8 +517,9 @@ async function question(position) {
 async function advance() {
   if (!permissionsActive || guard.paused) return;
   if (attempt.module === 'math1') {
+    primeSound();
     const result = await call('submit');
-    renderResult(result);
+    renderResult(result, true);
     return;
   }
   const module = await call('advance');

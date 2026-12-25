@@ -161,3 +161,15 @@ body:has(#guard-banner:not([hidden])) .exam-topbar,body:has(#net-banner:not([hid
 .reference-grid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:.85rem}
 .reference-grid dt{font-weight:700}
 .reference-grid dd{margin:0;font-variant-numeric:tabular-nums}
+/* Result effects */
+.result-summary{position:relative;overflow:hidden}
+.result-panel[data-effect=play][data-result=pass] .result-verdict{animation:pop .45s cubic-bezier(.2,1.4,.4,1) both,glow 1.6s ease-out .3s both}
+.result-panel[data-effect=play][data-result=fail] .result-verdict{animation:settle .7s ease-out both}
+.result-panel[data-effect=play][data-result=borderline] .result-verdict{animation:settle .6s ease-out both}
+.result-support{max-width:520px;margin:4px auto 0;font-weight:600;color:var(--muted)}
+.result-confetti{position:absolute;inset:0;pointer-events:none}
+.result-confetti i{position:absolute;top:-12px;width:8px;height:12px;border-radius:2px;opacity:0;animation:confetti 1.8s ease-in both}
+.result-sound{justify-self:center;min-height:32px;padding:.2rem .8rem;font-size:.8rem}
+@keyframes glow{0%{text-shadow:0 0 0 rgba(60,184,92,0)}40%{text-shadow:0 0 28px rgba(60,184,92,.55)}100%{text-shadow:0 0 0 rgba(60,184,92,0)}}
+@keyframes settle{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes confetti{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:0;transform:translate(var(--drift),260px) rotate(320deg)}}
