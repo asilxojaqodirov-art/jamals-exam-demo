@@ -145,7 +145,7 @@ test('student streams adaptively and retains only periodic attendance selfies',a
   assert.match(live,/simulcast: true/);
   assert.match(live,/videoSimulcastLayers/);
   assert.match(live,/from '\.\/monitoring\.js'/);
-  assert.match(admin,/frame\.dataset\.layout='split'/);
+  assert.match(admin,/frame\.dataset\.layout='camera'/);
   assert.match(admin,/\['screen','Screen'\]/);
   assert.match(admin,/Switch to screen/);
   assert.match(admin,/camera-focus/);

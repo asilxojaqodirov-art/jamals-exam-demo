@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { CAMERA, DEFAULT_LIVE_PAGE, LIVE_PAGE_SIZES, MIC, SCREEN, SNAPSHOT_INTERVAL_MS, SNAPSHOT_OVERDUE_SECONDS,
-  flagged, livePageSize, selectLive, tilePlan } from '../shared/monitoring.js';
+  flagged, levelPercent, livePageSize, selectLive, tilePlan } from '../shared/monitoring.js';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const students = (count, extra = () => ({})) => Array.from({ length: count }, (_, order) =>
@@ -46,7 +46,48 @@ test('flag rule covers warnings, pauses and proctor review, not the constant sel
 
 test('grid tiles get low camera only; focus gets high camera, screen and audio', () => {
   assert.deepEqual(tilePlan(false), { camera: 'low', screen: false, audio: false });
+  assert.deepEqual(tilePlan(false, 'camera'), { camera: 'low', screen: false, audio: false });
   assert.deepEqual(tilePlan(true), { camera: 'high', screen: true, audio: true });
+});
+
+test('switching a grid tile to Screen or Split downloads its screen share, never audio', () => {
+  assert.deepEqual(tilePlan(false, 'screen'), { camera: 'low', screen: true, audio: false });
+  assert.deepEqual(tilePlan(false, 'split'), { camera: 'low', screen: true, audio: false });
+});
+
+test('volume bar maps LiveKit audio level 0-1 to 0-100 and ignores bad values', () => {
+  assert.equal(levelPercent(0), 0);
+  assert.equal(levelPercent(1), 100);
+  assert.equal(levelPercent(0.25), 50);
+  assert.equal(levelPercent(7), 100);
+  for (const bad of [undefined, null, NaN, 'x']) assert.equal(levelPercent(bad), 0);
+});
+
+test('one layout state drives the switch button, layout buttons and subscription', async () => {
+  const app = await read('../admin/app.js');
+  assert.match(app, /switchButton\.textContent=layout==='screen'\?'Switch to camera':'Switch to screen';/);
+  assert.match(app, /button\.setAttribute\('aria-pressed',String\(button\.dataset\.layout===layout\)\)/);
+  assert.match(app, /switchButton\.onclick=\(\)=>setLayout\(frame\.dataset\.layout==='screen'\?'camera':'screen'\);/);
+  assert.doesNotMatch(app, /let switchTo=/);
+  const wall = await read('../admin/live.js');
+  assert.match(wall, /tilePlan\(widget\.focused, widget\.layout\)/);
+});
+
+test('Listen/Mute follows an explicit state, re-synced after LiveKit attach', async () => {
+  const wall = await read('../admin/live.js');
+  assert.match(wall, /widget\.audio\.muted = !widget\.listening;/);
+  assert.match(wall, /widget\.listen\.onclick = \(\) => \{ widget\.listening = !widget\.listening; syncListen\(\); \};/);
+  assert.match(wall, /widget\.listen\.hidden = false; syncListen\(\);/);
+  assert.doesNotMatch(wall, /widget\.audio\.muted = !widget\.audio\.muted/);
+  assert.match(wall, /levelPercent\(peer\.audioLevel\)/);
+});
+
+test('students no longer see a mic level during the exam; a hung poll cannot freeze the wall', async () => {
+  const student = await read('../student/app.js');
+  assert.doesNotMatch(student, /micMeter\('mic-indicator'\)/);
+  const app = await read('../admin/app.js');
+  assert.match(app, /if \(busySince && Date\.now\(\)-busySince < 20000\) return;/);
+  assert.doesNotMatch(app, /if \(busy\) return;/);
 });
 
 test('student send settings: 640x360@15 with a 320x180 low layer, VP8, low-fps screen, speech mic', async () => {

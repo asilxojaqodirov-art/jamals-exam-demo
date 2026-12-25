@@ -54,12 +54,21 @@ export function selectLive(candidates, size) {
     .map(item => item.id);
 }
 
-// What a staff tile downloads. Grid: low camera only. Focused: high camera,
-// screen share, and microphone (audio still muted until Listen is clicked).
-export function tilePlan(focused) {
+// What a staff tile downloads. Grid: low camera only, plus the screen share
+// if the proctor switched that tile to a layout that shows the screen.
+// Focused: high camera, screen share, and microphone (audio stays silent
+// until Listen is clicked). The volume bar needs no audio download: it uses
+// the speaking level LiveKit already sends for every participant.
+export function tilePlan(focused, layout = 'camera') {
   return focused
     ? { camera: 'high', screen: true, audio: true }
-    : { camera: 'low', screen: false, audio: false };
+    : { camera: 'low', screen: layout === 'screen' || layout === 'split', audio: false };
+}
+
+// Volume bar width (0-100) from a LiveKit audio level (0-1).
+export function levelPercent(level) {
+  const value = Number(level);
+  return Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(Math.sqrt(value) * 100))) : 0;
 }
 
 // A tile is flagged when the proctor should look at it first: an active

@@ -761,7 +761,12 @@ async function show(tab) {
       function select(card) {
         const expanded = !card.classList.contains('focused');
         for (const sibling of grid.children) sibling.classList.remove('focused','switching');
-        for (const [attemptId,widget] of widgets) widget.focused=expanded&&attemptId===card.dataset.attempt;
+        for (const [attemptId,widget] of widgets) {
+          const focused=expanded&&attemptId===card.dataset.attempt;
+          if(widget.focused&&!focused)widget.setLayout?.('camera');
+          if(focused&&!widget.focused&&widget.layout==='camera')widget.setLayout?.('split');
+          widget.focused=focused;
+        }
         observer?.update();
         if (expanded) {
           card.classList.add('focused','switching');
@@ -826,25 +831,33 @@ async function show(tab) {
             const status=element('p',null,card);
             const frame=element('div',null,card);
             frame.className='camera-frame';
-            frame.dataset.layout='split';
+            frame.dataset.layout='camera';
             const focusButton=element('button','Focus',card);
             focusButton.type='button';focusButton.className='camera-focus';
             focusButton.onclick=()=>select(card);
             const viewControls=element('div',null,card);
             viewControls.className='camera-view-controls';
+            // One layout state drives the frame, every button label and what the
+            // tile downloads (screen share only when the layout shows it).
+            let setLayout=()=>{};
             if(isLive){
-              let switchTo='screen';
               const switchButton=element('button','Switch to screen',viewControls);
               switchButton.type='button';
-              switchButton.onclick=()=>{frame.dataset.layout=switchTo;switchButton.textContent='Switch to '+(switchTo==='screen'?'camera':'screen');switchTo=switchTo==='screen'?'camera':'screen';};
-              for(const [layout,label] of [['split','Split'],['camera','Camera'],['screen','Screen']]){
+              const layoutButtons=[['split','Split'],['camera','Camera'],['screen','Screen']].map(([layout,label])=>{
                 const button=element('button',label,viewControls);
-                button.type='button';button.setAttribute('aria-pressed',String(layout==='split'));
-                button.onclick=()=>{
-                  frame.dataset.layout=layout;
-                  for(const peer of viewControls.children)peer.setAttribute('aria-pressed',String(peer===button));
-                };
-              }
+                button.type='button';button.dataset.layout=layout;
+                button.onclick=()=>setLayout(layout);
+                return button;
+              });
+              setLayout=layout=>{
+                frame.dataset.layout=layout;
+                if(widget)widget.layout=layout;
+                switchButton.textContent=layout==='screen'?'Switch to camera':'Switch to screen';
+                for(const button of layoutButtons)button.setAttribute('aria-pressed',String(button.dataset.layout===layout));
+                observer?.update();
+              };
+              switchButton.onclick=()=>setLayout(frame.dataset.layout==='screen'?'camera':'screen');
+              for(const button of layoutButtons)button.setAttribute('aria-pressed',String(button.dataset.layout==='camera'));
             }
             const camera=element('video',null,frame);
             const screen=element('video',null,frame);
@@ -857,7 +870,7 @@ async function show(tab) {
             const live=element('p','Snapshot only',card);
             live.dataset.video='fallback';
             const time=element('time',null,card);
-            widget={card,mapButton,status,images,camera,screen,live,time};
+            widget={card,mapButton,status,images,camera,screen,live,time,layout:'camera',setLayout:layout=>setLayout(layout)};
             widgets.set(attempt.id,widget);
             observer?.observe(card);
           }
@@ -914,11 +927,13 @@ async function show(tab) {
       };
       await refresh();
       if (id === renderId) {
-        let busy = false;
+        // A poll that hangs (stalled network request) must not freeze the wall:
+        // after 20 s the next poll runs anyway, so states update without reload.
+        let busySince = 0;
         nextResume=()=>{interval=setInterval(()=>{
-          if (busy) return;
-          busy=true;
-          refresh().catch(()=>{if (id===renderId) alert.textContent=message;}).finally(()=>{busy=false;});
+          if (busySince && Date.now()-busySince < 20000) return;
+          const started = busySince = Date.now();
+          refresh().catch(()=>{if (id===renderId) alert.textContent=message;}).finally(()=>{if (busySince===started) busySince=0;});
         },5000);};
       }
       return;

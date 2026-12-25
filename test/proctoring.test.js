@@ -43,7 +43,7 @@ test('copy, paste, right-click and tab switch are blocked/logged; fullscreen req
   assert.match(guard,/COPY_PASTE_BLOCKED/);
   assert.match(guard,/event\('TAB_SWITCH',true\)/);
   assert.match(app,/proctor\.requestFullscreen\(\);\n\s+if \(starting/);
-  assert.match(app,/micMeter\('mic-indicator'\)/);
+  assert.doesNotMatch(app,/micMeter\('mic-indicator'\)/);
 });
 
 test('soft proctoring migration only logs: it never pauses, grades or abandons', async () => {

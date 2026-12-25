@@ -252,3 +252,6 @@ body.staff #app{min-height:100vh;padding-left:240px}
 .camera-map button.attention{border-color:#FFD574;color:#FFD574}
 .camera-card [data-video=fallback]{color:#A4ADB2}
 .camera-listen{align-self:flex-start;min-height:30px;padding:.2rem .7rem;font-size:.78rem}
+.camera-level{height:6px;border-radius:999px;background:#16221F;overflow:hidden}
+.camera-level span{display:block;height:100%;width:0;background:#3CB85C;transition:width .2s linear}
+.camera-listen[aria-pressed=true]{background:#3CB85C;color:#0F1F1A;border-color:#3CB85C}

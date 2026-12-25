@@ -459,7 +459,8 @@ async function question(position) {
   app.querySelector('#exam-title').textContent=attempt.exam??'JAMALS EXAM';
   app.querySelector('#position').textContent = 'Question ' + position + ' of ' + q.count;
   const moduleProgress=app.querySelector('#module-progress');moduleProgress.max=q.count;moduleProgress.value=position;
-  if(!attempt.mic_exempt)app.querySelector('.exam-progress').append(micMeter('mic-indicator'));
+  // No mic level on the exam screen: students must not see that audio is being picked up.
+  // Silence is still detected and logged for staff, who see the volume bar on Live Monitoring.
   app.querySelector('#passage').textContent = q.passage ?? '';
   app.querySelector('h2').textContent = q.prompt;
   const options = app.querySelector('#options');
