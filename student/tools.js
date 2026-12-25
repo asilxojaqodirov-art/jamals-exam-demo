@@ -1,11 +1,29 @@
+// Board strokes are short segments [[x1,y1],[x2,y2]] in board coordinates.
+// distanceToSegment and eraseAt are pure so they can be unit-tested.
+export function distanceToSegment(p, a, b) {
+  const dx = b[0]-a[0], dy = b[1]-a[1];
+  const length = dx*dx + dy*dy;
+  const t = length ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx + (p[1]-a[1])*dy) / length)) : 0;
+  return Math.hypot(p[0]-(a[0]+t*dx), p[1]-(a[1]+t*dy));
+}
+export const ERASER_RADIUS = 18;
+// Removes every stroke segment that passes within radius of the point.
+export function eraseAt(lines, p, radius = ERASER_RADIUS) {
+  let removed = 0;
+  for (let i = lines.length-1; i >= 0; i--) {
+    if (distanceToSegment(p, lines[i][0], lines[i][1]) <= radius) { lines.splice(i, 1); removed++; }
+  }
+  return removed;
+}
+
 export function examTools(isMath, advanced) {
   const root = document.createElement('section');
-  root.innerHTML = '<details class="blackboard"><summary>Blackboard</summary><div class="row"><button type="button" data-clear>Clear board</button><button type="button" data-drag aria-pressed="false">Move board: off</button><button data-pan="-1">Pan left</button><button data-pan="1">Pan right</button><button data-pan="-2">Pan up</button><button data-pan="2">Pan down</button></div><canvas width="1200" height="600" aria-label="Drawing board. Draw with pointer; enable Move board to pan by dragging."></canvas></details>';
+  root.innerHTML = '<details class="blackboard"><summary>Blackboard</summary><div class="row board-tools" role="group" aria-label="Board tools"><button type="button" data-mode="draw" aria-pressed="true">Pen</button><button type="button" data-mode="erase" aria-pressed="false">Eraser</button><button type="button" data-mode="move" aria-pressed="false">Move board</button><button type="button" data-clear>Clear board</button><button data-pan="-1">Pan left</button><button data-pan="1">Pan right</button><button data-pan="-2">Pan up</button><button data-pan="2">Pan down</button></div><canvas width="1200" height="600" aria-label="Drawing board. Draw with pointer; enable Move board to pan by dragging."></canvas></details>';
   const canvas = root.querySelector('canvas');
   const context = canvas.getContext('2d');
-  canvas.setAttribute('aria-label', 'Infinite drawing board');
-  const dragButton=root.querySelector('[data-drag]');
-  let offset = [0, 0], previous, dragMode=false, dragging=false, dragPoint;
+  canvas.setAttribute('aria-label', 'Drawing board. Choose Pen to draw, Eraser to rub out strokes, or Move board to pan.');
+  const modeButtons=[...root.querySelectorAll('[data-mode]')];
+  let offset = [0, 0], previous, mode='draw', dragging=false, dragPoint, erasing=false;
   const lines = [];
   function draw() {
     context.clearRect(0, 0, canvas.width, canvas.height);
@@ -22,10 +40,19 @@ export function examTools(isMath, advanced) {
     const box = canvas.getBoundingClientRect();
     return [(event.clientX-box.left)*canvas.width/box.width+offset[0], (event.clientY-box.top)*canvas.height/box.height+offset[1]];
   }
-  dragButton.onclick=()=>{dragMode=!dragMode;dragButton.setAttribute('aria-pressed',String(dragMode));dragButton.textContent='Move board: '+(dragMode?'on':'off');canvas.style.cursor=dragMode?'grab':'crosshair';};
+  const cursors={draw:'crosshair',erase:'cell',move:'grab'};
+  function setMode(next){
+    mode=next;
+    for(const button of modeButtons)button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+    canvas.style.cursor=cursors[mode];
+    canvas.dataset.mode=mode;
+  }
+  for(const button of modeButtons)button.onclick=()=>setMode(button.dataset.mode);
+  setMode('draw');
   canvas.onpointerdown = event => {
     canvas.setPointerCapture(event.pointerId);
-    if(dragMode){dragging=true;dragPoint=[event.clientX,event.clientY];canvas.style.cursor='grabbing';}
+    if(mode==='move'){dragging=true;dragPoint=[event.clientX,event.clientY];canvas.style.cursor='grabbing';}
+    else if(mode==='erase'){erasing=true;if(eraseAt(lines,point(event)))draw();}
     else previous = point(event);
   };
   canvas.onpointermove = event => {
@@ -35,14 +62,15 @@ export function examTools(isMath, advanced) {
       offset[1]-=(event.clientY-dragPoint[1])*canvas.height/box.height;
       dragPoint=[event.clientX,event.clientY];draw();return;
     }
+    if (erasing) { if (eraseAt(lines, point(event))) draw(); return; }
     if (!previous) return;
     const next = point(event);
     lines.push([previous, next]);
     previous = next;
     draw();
   };
-  canvas.onpointerup=()=>{dragging=false;previous=undefined;canvas.style.cursor=dragMode?'grab':'crosshair';};
-  canvas.onlostpointercapture = () => { previous = undefined;dragging=false; };
+  canvas.onpointerup=()=>{dragging=false;erasing=false;previous=undefined;canvas.style.cursor=cursors[mode];};
+  canvas.onlostpointercapture = () => { previous = undefined;dragging=false;erasing=false; };
   root.querySelector('[data-clear]').onclick = () => { lines.length = 0; draw(); };
   root.querySelectorAll('[data-pan]').forEach(button => {
     button.onclick = () => {
