@@ -16,6 +16,61 @@ export function eraseAt(lines, p, radius = ERASER_RADIUS) {
   return removed;
 }
 
+// Math reference sheet: our own wording and layout, standard formulas only.
+export const REFERENCE_SHEET = Object.freeze([
+  ['Area', [
+    ['Rectangle', 'A = length × width'],
+    ['Triangle', 'A = ½ × base × height'],
+    ['Circle', 'A = π r²'],
+  ]],
+  ['Circle', [
+    ['Circumference', 'C = 2 π r'],
+    ['Full turn', '360° = 2π radians'],
+  ]],
+  ['Right triangles', [
+    ['Pythagorean theorem', 'a² + b² = c²  (c is the hypotenuse)'],
+    ['30°–60°–90°', 'sides x, x√3, 2x'],
+    ['45°–45°–90°', 'sides s, s, s√2'],
+  ]],
+  ['Volume', [
+    ['Rectangular box', 'V = length × width × height'],
+    ['Cylinder', 'V = π r² h'],
+    ['Sphere', 'V = (4/3) π r³'],
+    ['Cone', 'V = (1/3) π r² h'],
+    ['Pyramid', 'V = (1/3) × length × width × height'],
+  ]],
+  ['Angles', [
+    ['Triangle', 'interior angles add up to 180°'],
+  ]],
+]);
+
+function referenceSheet() {
+  const sheet = document.createElement('details');
+  sheet.className = 'reference-sheet';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Reference sheet';
+  sheet.append(summary);
+  const grid = document.createElement('div');
+  grid.className = 'reference-grid';
+  for (const [title, rows] of REFERENCE_SHEET) {
+    const group = document.createElement('section');
+    const heading = document.createElement('h4');
+    heading.textContent = title;
+    const list = document.createElement('dl');
+    for (const [name, formula] of rows) {
+      const term = document.createElement('dt');
+      term.textContent = name;
+      const value = document.createElement('dd');
+      value.textContent = formula;
+      list.append(term, value);
+    }
+    group.append(heading, list);
+    grid.append(group);
+  }
+  sheet.append(grid);
+  return sheet;
+}
+
 export function examTools(isMath, advanced) {
   const root = document.createElement('section');
   root.innerHTML = '<details class="blackboard"><summary>Blackboard</summary><div class="row board-tools" role="group" aria-label="Board tools"><button type="button" data-mode="draw" aria-pressed="true">Pen</button><button type="button" data-mode="erase" aria-pressed="false">Eraser</button><button type="button" data-mode="move" aria-pressed="false">Move board</button><button type="button" data-clear>Clear board</button><button data-pan="-1">Pan left</button><button data-pan="1">Pan right</button><button data-pan="-2">Pan up</button><button data-pan="2">Pan down</button></div><canvas width="1200" height="600" aria-label="Drawing board. Draw with pointer; enable Move board to pan by dragging."></canvas></details>';
@@ -80,6 +135,7 @@ export function examTools(isMath, advanced) {
     };
   });
   if (!isMath) return root;
+  root.append(referenceSheet());
   const calculator = document.createElement('details');
   calculator.innerHTML = '<summary>Calculator</summary><div class="row"><input type="number" aria-label="First number"><select aria-label="Operation"><option>+</option><option>−</option><option>×</option><option>÷</option></select><input type="number" aria-label="Second number"><button>Calculate</button></div><output aria-live="polite"></output>';
   const [a,b] = calculator.querySelectorAll('input');

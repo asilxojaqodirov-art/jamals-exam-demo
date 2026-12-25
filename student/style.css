@@ -154,3 +154,10 @@ aside[role=status]:not([id]){position:fixed;left:16px;bottom:16px;z-index:24;max
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 body:has(#guard-banner:not([hidden])) .exam-topbar,body:has(#net-banner:not([hidden])) .exam-topbar,body:has(#fs-banner:not([hidden])) .exam-topbar{top:82px}
+.reference-sheet{margin:12px 0 0}
+.reference-sheet summary{cursor:pointer;font-weight:750;padding:8px 0}
+.reference-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding:12px;border-radius:10px;background:var(--zebra)}
+.reference-grid h4{margin:0 0 6px;font-size:.9rem}
+.reference-grid dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;margin:0;font-size:.85rem}
+.reference-grid dt{font-weight:700}
+.reference-grid dd{margin:0;font-variant-numeric:tabular-nums}
