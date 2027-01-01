@@ -4,7 +4,7 @@ import { ranking } from './ranking.js';
 import { publisher } from './live.js';
 import { SNAPSHOT_INTERVAL_MS } from './monitoring.js';
 import { rpc, request } from './api.js';
-import { codePattern, remaining, positionForRpc } from './flow.js';
+import { codePattern, remaining, positionForRpc, saveOptimistically } from './flow.js';
 import { acquireDevice, canStart, deviceBits, deviceMessage, missingDevices } from './devices.js';
 import { examTools, videoFor, capture } from './tools.js';
 import { primeSound, showResultEffects } from './celebrate.js';
@@ -470,6 +470,7 @@ async function question(position) {
   const options = app.querySelector('#options');
   const syncStatus=app.querySelector('#sync-status');
   syncStatus.textContent=q.selected==null?'Choose an answer.':'Answer saved on the server.';
+  const show=choice=>Array.from(options.children).forEach((item,i)=>item.setAttribute('aria-pressed',String(i===choice)));
   q.options.forEach((option, index) => {
     const button = document.createElement('button');
     const letter = document.createElement('span');
@@ -491,10 +492,11 @@ async function question(position) {
       try {
         if (!permissionsActive || guard.paused) return;
         const payload={p_position:positionForRpc(position),p_selected:index};
-        try{await call('answer',payload);}catch{await new Promise(resolve=>setTimeout(resolve,500));await call('answer',payload);}
-        for (const sibling of options.children) sibling.setAttribute('aria-pressed', String(sibling === button));
+        await saveOptimistically({show,next:index,save:async()=>{
+          try{await call('answer',payload);}catch{await new Promise(resolve=>setTimeout(resolve,500));await call('answer',payload);}
+        }});
         syncStatus.textContent='Answer saved on the server.';
-      } catch { syncStatus.textContent='Answer not saved. Check the connection and select your answer again.';fail(); }
+      } catch { syncStatus.textContent='We could not confirm your answer. Check the connection and select it again.';fail(); }
       finally {
         buttons.forEach((button, i) => { button.disabled = state[i]; });
         const advanceButton = app.querySelector('#advance');

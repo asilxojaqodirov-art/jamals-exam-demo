@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
-import { codePattern, remaining, positionForRpc } from '../student/flow.js';
+import { codePattern, remaining, positionForRpc, saveOptimistically } from '../student/flow.js';
 import { borderline, online } from '../admin/rules.js';
 import { canStart, missingDevices, acquireDevice } from '../student/devices.js';
 
@@ -157,4 +157,17 @@ test('student streams adaptively and retains only periodic attendance selfies',a
   const migration=await readFile(new URL('../staging/early-module-finish.sql',import.meta.url),'utf8');
   assert.match(migration,/answer all questions before continuing/);
   assert.match(migration,/answer all questions before submitting/);
+});
+
+test('an answer shows at once, stays after a save and is cleared when the save is not confirmed', async () => {
+  const shown = [];
+  const show = choice => shown.push(choice);
+  let finish;
+  const saving = saveOptimistically({ show, next: 2, save: () => new Promise(resolve => { finish = resolve; }) });
+  assert.deepEqual(shown, [2]);
+  finish();
+  await saving;
+  assert.deepEqual(shown, [2]);
+  await assert.rejects(saveOptimistically({ show, next: 0, save: () => Promise.reject(new Error('offline')) }));
+  assert.deepEqual(shown, [2, 0, null]);
 });

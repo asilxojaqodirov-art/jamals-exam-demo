@@ -11,3 +11,9 @@ export function positionForRpc(displayPosition) {
   }
   return displayPosition - 1;
 }
+// Show the choice at once and save it. After a failure show nothing: the server may have saved it and only the reply was lost.
+export async function saveOptimistically({ show, next, save }) {
+  show(next);
+  try { await save(); }
+  catch (error) { show(null); throw error; }
+}
